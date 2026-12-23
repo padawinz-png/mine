@@ -13,8 +13,8 @@ const radius = (sp, H, y) => { const s = SPECIES[sp], R = s.R * H; return Math.m
 
 // ---- shared models (10 m tall, scaled per tree): trunk plus separate foliage tiers
 const VARIANTS = [];
-function trunkGeo(sp, low) {
-  const G = new Geo(), R = rng(11 + sp), k = low ? 5 : 9, ys = low ? [-.4, .5, 3, 9.7] : [-.4, 0, .25, .6, 1.3, 2.6, 4.5, 7, 9.7], ring = ys.map(y => [...Array(k)].map((_, i) => { const a = i / k * 6.28318, r = radius(sp, 10, y) * (.95 + .10 * R()); return V3(Math.cos(a) * r, y, Math.sin(a) * r); }));
+function trunkGeo(sp, low, tiny) {
+  const G = new Geo(), R = rng(11 + sp), k = tiny ? 3 : low ? 5 : 9, top = sp ? 7.6 : 9.5, ys = tiny ? [-.4, top] : low ? [-.4, .5, 3, top] : [-.4, 0, .25, .6, 1.3, 2.6, 4.5, 7, 9.7], ring = ys.map(y => [...Array(k)].map((_, i) => { const a = i / k * 6.28318, r = radius(sp, 10, y) * (.95 + .10 * R()); return V3(Math.cos(a) * r, y, Math.sin(a) * r); }));
   for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < k; i++) { const q = (i + 1) % k, a = ring[j][i], b = ring[j][q], c = ring[j + 1][q], d = ring[j + 1][i], u = i / k * 2, w = (i + 1) / k * 2, t = .9 + R() * .2, v = p => p.y * .55; G.tri([a, d, c], SPECIES[sp].bark, [[u, v(a)], [u, v(d)], [w, v(c)]], 1, t); G.tri([a, c, b], SPECIES[sp].bark, [[u, v(a)], [w, v(c)], [w, v(b)]], 1, t); }
   if (sp === 0 && !low) for (let i = 0; i < 9; i++) { const y = 1.7 + R() * 1.9, a = R() * 6.283, l = .35 + R() * .5; G.add(new THREE.ConeGeometry(.028, l, 4), M4(Math.cos(a) * (radius(sp, 10, y) + l * .42), y + .03, Math.sin(a) * (radius(sp, 10, y) + l * .42), 0, -a, -Math.PI / 2 - .15), L.BARK, 1, { tint: .7, R }); }
   return G;
@@ -24,14 +24,15 @@ function pineTier(G, y, r, h, R, k = 9) {
   for (let i = 0; i < k * 2; i++) { const a = o[i], b = o[(i + 1) % (k * 2)], t = .82 + R() * .36; G.tri([b, a, tip], L.PINE, [[b.x * .5, b.z * .5], [a.x * .5, a.z * .5], [a.x * .5 + .2, a.z * .5 + .9]], 1, [t * 1.25, t * 1.25, t * .62]); if (k > 6) G.tri([a, b, mid], L.PINE, [[a.x * .5, a.z * .5], [b.x * .5, b.z * .5], [0, 0]], .8, .8); }
 }
 function birchBlob(G, y, r, R, det = 1) {
-  const g = new THREE.IcosahedronGeometry(1, det), a = R() * 6.283, d = r * .42, q = g.attributes.position, J = {}; for (let i = 0; i < q.count; i++) { const p = V3().fromBufferAttribute(q, i), k = p.toArray().map(v => v.toFixed(2)).join(); J[k] = J[k] || .80 + R() * .42; q.setXYZ(i, p.x * J[k], p.y * J[k], p.z * J[k]); }
+  const g = det < 0 ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, det), a = R() * 6.283, d = r * .42, q = g.attributes.position, J = {}; for (let i = 0; i < q.count; i++) { const p = V3().fromBufferAttribute(q, i), k = p.toArray().map(v => v.toFixed(2)).join(); J[k] = J[k] || .80 + R() * .42; q.setXYZ(i, p.x * J[k], p.y * J[k], p.z * J[k]); }
   G.add(g, M4(Math.cos(a) * d, y, Math.sin(a) * d, 0, R() * 6, 0, r, r * .78, r), L.LEAVES, .55, { vary: .35, R, tint: .92 });
 }
 export function tierList(sp) { return sp === 0 ? [...Array(8)].map((_, i) => ({ y: 3.05 + i * .82, r: 1.95 - i * .205, h: 1.85 - i * .05 })) : [[3.9, 1.05], [4.9, 1.45], [5.9, 1.6], [6.9, 1.5], [7.9, 1.25], [8.9, .95]].map(([y, r]) => ({ y, r, h: r })); }
 for (let sp = 0; sp < 2; sp++) for (let v = 0; v < 2; v++) VARIANTS.push({ sp, seed: 40 + sp * 10 + v });
 export const pieceBuf = G => buildGeo(G.p, G.n, G.u, G.d);
 function makeVariant(v) { const R = rng(v.seed), T = trunkGeo(v.sp), all = new Geo(), tiers = tierList(v.sp).map(t => { const G = new Geo(); if (v.sp === 0) pineTier(G, t.y, t.r * (.92 + R() * .16), t.h, R); else birchBlob(G, t.y, t.r, R); return G; }); for (const G of [T, ...tiers]) for (const k of 'pnud') for (const x of G[k]) all[k].push(x); v.full = pieceBuf(all); v.tiers = tiers.map(pieceBuf);
-  const Q = rng(v.seed), F = trunkGeo(v.sp, true), L_ = tierList(v.sp); if (v.sp === 0) for (let i = 0; i < 8; i += 1.4) { const t = L_[Math.round(i)]; pineTier(F, t.y, t.r * 1.02, t.h * 1.12, Q, 5); } else for (const t of L_) birchBlob(F, t.y, t.r * 1.08, Q, 0); v.low = pieceBuf(F); }      // the same tree with a third of the triangles, for the distance
+  const Q = rng(v.seed), F = trunkGeo(v.sp, true), L_ = tierList(v.sp); if (v.sp === 0) for (let i = 0; i < 8; i += 1.4) { const t = L_[Math.round(i)]; pineTier(F, t.y, t.r * 1.02, t.h * 1.12, Q, 5); } else for (const t of L_) birchBlob(F, t.y, t.r * 1.08, Q, 0); v.low = pieceBuf(F);
+  const E = trunkGeo(v.sp, true, true), S = rng(v.seed); if (v.sp === 0) for (const i of [0, 3, 6]) pineTier(E, L_[i].y, L_[i].r * 1.05, L_[i].h * (i === 6 ? 1.2 : 1.9), S, 4); else for (const i of [0, 2, 4]) birchBlob(E, L_[i].y + .35, L_[i].r * 1.2, S, -1); v.far = pieceBuf(E); }      // the same tree with a third of the triangles, for the distance
 
 // ---- one tree
 let NEXT = 0;
@@ -66,7 +67,7 @@ class Tree {
 const o_ = (i, k, j, N) => i + N * (k + N * j), EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]], yOf = j => Y0 + j * CY;
 export const BUF = .35;                // how far from a cutting line a log still counts
 const SPAN = 24, LINE_MAT = [0xffb020, 0x5dff6a].map(color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })), BAND_MAT = [0xffc860, 0x5dff6a].map(color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: .20, depthWrite: false }));
-const COUNT = 1050, OLD_H = [[8, 13], [7.5, 10.5]];      // trees in the forest; the heights before trees differed so much
+const COUNT = 3000, FIRST = 1050, OLD_H = [[8, 13], [7.5, 10.5]];      // trees in the forest; the heights before trees differed so much
 const NECK = .42;                   // a cut gives way when less than this share of the wood is left
 
 export class Forest {
@@ -81,12 +82,13 @@ export class Forest {
     // every tree gets its own height and thickness; the first ones keep the old size where a saved game has already cut them
     const Z = rng(77), size = t => { const [a, b] = SPECIES[t.sp].H, u = Z(), v = Z(); t.H = a + (b - a) * (u < .3 ? u * .9 : u < .75 ? .27 + (u - .3) * .7 : .585 + (u - .75) * 1.66); t.w = Math.min(.68 + 1.0 * v ** 1.5, t.sp ? 1.35 : .47 / (SPECIES[0].R * t.H)); t.R = t.rad(.5); };
     this.trees.forEach((t, i) => { t.old = [t.H, t.w]; if (i > 4) size(t); });
-    const near = (x, z, R_) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of cells.get(cell(x + a * 4, z + b * 4)) || []) if (Math.hypot(t.x - x, t.z - z) < 1.75 + t.R + R_) return true; return false; }, cells = new Map(), put = t => { const k = cell(t.x, t.z); cells.set(k, [...(cells.get(k) || []), t]); }; this.trees.forEach(put);
-    for (let i = 0; i < 16000 && this.trees.length < COUNT; i++) { const a = Z() * 6.283, r = 11 + 88 * Math.sqrt(Z()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 4) < 13 || inShed(x, z, 3.5) || inYard(x, z, 3) || (z > -4 && z < 40 && Math.abs(x - pathX(z)) < 3) || fbm(x / 20, 5, z / 20, 2) < -.36) continue; const sp = fbm(x / 24 + 50, 5, z / 24, 2) > .12 || Z() < .12 ? 1 : 0, t = new Tree(x, z, sp, 10, Z() * 6.283, sp * 2 + (Z() < .5 ? 0 : 1)); size(t); if (near(x, z, t.R)) { NEXT--; continue; } this.trees.push(t); put(t); }
-    this.chunks = []; VARIANTS.forEach((v, i) => { for (const list of squares(this.trees.filter(t => t.vi === i), 25)) { const m = new THREE.InstancedMesh(v.full, this.mat, list.length), low = new THREE.InstancedMesh(v.low, this.mat, list.length); low.instanceMatrix = m.instanceMatrix; list.forEach((t, k) => { t.slot = k; t.inst = m; m.setMatrixAt(k, this.base(t)); }); for (const o of [m, low]) { o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); this.scene.add(o); } low.visible = false; this.chunks.push({ m, low, x: list.reduce((s, t) => s + t.x, 0) / list.length, z: list.reduce((s, t) => s + t.z, 0) / list.length }); } });
+    let gap = 1.75; const near = (x, z, R_) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of cells.get(cell(x + a * 4, z + b * 4)) || []) if (Math.hypot(t.x - x, t.z - z) < gap + t.R + R_) return true; return false; }, cells = new Map(), put = t => { const k = cell(t.x, t.z); cells.set(k, [...(cells.get(k) || []), t]); }; this.trees.forEach(put);
+    for (let i = 0; i < 90000 && this.trees.length < COUNT; i++) { if (this.trees.length === FIRST) gap = 1.2;      // the first ones stay where saved games know them, the rest fill the gaps
+      const a = Z() * 6.283, r = 11 + 88 * Math.sqrt(Z()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 4) < 13 || inShed(x, z, 3.5) || inYard(x, z, 3) || (z > -4 && z < 40 && Math.abs(x - pathX(z)) < 3) || fbm(x / 20, 5, z / 20, 2) < (gap > 1.5 ? -.36 : -.46)) continue; const sp = fbm(x / 24 + 50, 5, z / 24, 2) > .12 || Z() < .12 ? 1 : 0, t = new Tree(x, z, sp, 10, Z() * 6.283, sp * 2 + (Z() < .5 ? 0 : 1)); size(t); if (near(x, z, t.R)) { NEXT--; continue; } this.trees.push(t); put(t); }
+    this.chunks = []; VARIANTS.forEach((v, i) => { for (const list of squares(this.trees.filter(t => t.vi === i), 25)) { const m = new THREE.InstancedMesh(v.full, this.mat, list.length), low = new THREE.InstancedMesh(v.low, this.mat, list.length), tiny = new THREE.InstancedMesh(v.far, this.mat, list.length); low.instanceMatrix = tiny.instanceMatrix = m.instanceMatrix; list.forEach((t, k) => { t.slot = k; t.inst = m; m.setMatrixAt(k, this.base(t)); }); for (const o of [m, low, tiny]) { o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); o.visible = o === m; this.scene.add(o); } this.chunks.push({ lod: [m, low, tiny], at: 0, x: list.reduce((s, t) => s + t.x, 0) / list.length, z: list.reduce((s, t) => s + t.z, 0) / list.length }); } });
   }
-  // far away squares of forest use the simple models
-  detail(p) { let any = false; for (const c of this.chunks) { const d = Math.hypot(c.x - p.x, c.z - p.z), far = d > (c.low.visible ? 42 : 46); if (far !== c.low.visible) { c.low.visible = far; c.m.visible = !far; any = true; } } return any; }
+  // squares of forest further away use simpler and simpler models
+  detail(p) { let any = false; for (const c of this.chunks) { const d = Math.hypot(c.x - p.x, c.z - p.z), at = d > (c.at > 1 ? 52 : 56) ? 2 : d > (c.at > 0 ? 25 : 28) ? 1 : 0; if (at !== c.at) { c.lod[c.at].visible = false; c.lod[at].visible = true; c.at = at; any = true; } } return any; }
   base(t) { return M4(t.x, t.y, t.z, 0, t.yaw, 0, t.H / 10 * t.w, t.H / 10, t.H / 10 * t.w); }
   activate(t) {
     if (t.bodies) return; t.field(); const m = t.inst; m.setMatrixAt(t.slot, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; t.bodies = []; this.active.push(t); const b = this.body(t, 0, t.M - 1, 'stand', tierList(t.sp).map((_, i) => i)); b.g.position.set(t.x, t.y, t.z); b.g.quaternion.setFromAxisAngle(UP, t.yaw);
@@ -105,7 +107,8 @@ export class Forest {
         if (b) { if (b.state === 'fall' || b.state === 'pick' || b.g.position.distanceTo(O) > max + t.H + 1) continue; lo.copy(O).sub(b.g.position).applyQuaternion(Q.copy(b.g.quaternion).invert()); ld.copy(D).applyQuaternion(Q); } else { lo.set(o[0] - t.x, o[1] - t.y, o[2] - t.z).applyAxisAngle(UP, -t.yaw); ld.copy(D).applyAxisAngle(UP, -t.yaw); }
         const y0 = b ? yOf(b.lo) : Y0, y1 = b ? yOf(b.hi) : t.H, lim = best ? best.t : max; let gap = null, near = 1e9, solid = false;
         if (b && b.state === 'lie') for (const f of b.tiers) { const c = lo.clone().sub(V3(0, f.y + f.h * .3, 0)), q = c.dot(ld), e = c.lengthSq() - (f.r * .62) ** 2, h = q * q - e; if (h > 0) { const s = Math.max(.05, -q - Math.sqrt(h)); if (-q + Math.sqrt(h) > 0 && s < (best ? best.t : max)) best = { t: s, tree: t, body: b, tier: f, l: lo.clone().addScaledVector(ld, s) }; } }
-        for (let s = 0; s < lim; s += .035) { const y = lo.y + ld.y * s; if (y < y0 || y > y1) continue; const x = lo.x + ld.x * s, z = lo.z + ld.z * s; const q = x * x + z * z; if (q > 1.2) continue; if (b && q < near && q < (t.rad(y) * .95) ** 2) { near = q; gap = [x, y, z, s]; } if (t.at(x, y, z) > 0) { if (!best || s < best.t) best = { t: s, tree: t, body: b, l: V3(x, y, z), ld: ld.clone() }; solid = true; break; } }
+        for (let s = 0; s < lim; s += .035) { const y = lo.y + ld.y * s; if (y < y0 || y > y1) continue; const x = lo.x + ld.x * s, z = lo.z + ld.z * s; const q = x * x + z * z; if (q > 1.2) continue; if (b && q < near && q < (t.rad(y) * .95) ** 2) { near = q; gap = [x, y, z, s]; } if (t.at(x, y, z) > 0) { if (gap && b.state === 'stand' && s - gap[3] > .15) break;      // seen through the notch: keep cutting where the trunk is thinnest, not the stump behind it
+          if (!best || s < best.t) best = { t: s, tree: t, body: b, l: V3(x, y, z), ld: ld.clone() }; solid = true; break; } }
         if (gap && !solid && (!best || gap[3] < best.t)) { const c = t.nearest(...gap, b); if (c) best = { t: gap[3], tree: t, body: b, l: c, ld: c.clone().sub(A.set(gap[0], gap[1], gap[2])).normalize() }; }   // looking through a hole: take the wood beside it
       }
     } return best;
@@ -113,8 +116,8 @@ export class Forest {
   // one axe blow. from = player position, used to pick which way a tree falls
   chop(h, r, from, always, saw) {
     const t = h.tree; if (h.body && h.body.state !== 'stand') r *= saw ? 1.1 : 1.35; if (h.tier) { h.tier.hp--; if (h.tier.hp <= 0 || r > .3) { this.burst(h.body, h.tier); return { leaf: 2 }; } return { leaf: 1 }; }
-    let b = h.body; if (!b) { this.activate(t); b = t.bodies[0]; } const dig = [h.l.x + h.ld.x * r * .35, h.l.y + (t.alt = -(t.alt || 1)) * .035, h.l.z + h.ld.z * r * .35, r].map(v => Math.round(v * 1000) / 1000); if (b.state === 'lie') dig[1] = Math.round((h.l.y + h.ld.y * r * .35 + t.alt * .03) * 1000) / 1000; else dig[1] = Math.max(.12, dig[1]);
-    if (saw) dig[1] = Math.round(h.l.y * 1000) / 1000; let n = t.carve(dig); if (n) t.digs.push(dig); for (let i = 0; i < 3 && n < 3; i++) { const c = t.nearest(dig[0], dig[1], dig[2], 0, b); if (!c) break; const q = [c.x, c.y, c.z, r].map(v => Math.round(v * 1000) / 1000); n += t.carve(q); t.digs.push(q); }        // never waste a blow on a splinter that is already gone
+    let b = h.body; if (!b) { this.activate(t); b = t.bodies[0]; } const dig = [h.l.x + h.ld.x * r * .35, h.l.y + (t.alt = -(t.alt || 1)) * .035, h.l.z + h.ld.z * r * .35, r].map(v => Math.round(v * 1000) / 1000); if (b.state === 'lie') dig[1] = Math.round((h.l.y + h.ld.y * r * .35 + t.alt * .03) * 1000) / 1000; else dig[1] = Math.max(.3, dig[1]);
+    if (saw) dig[1] = Math.round((b.state === 'stand' ? Math.max(.3, h.l.y) : h.l.y) * 1000) / 1000; let n = t.carve(dig); if (n) t.digs.push(dig); for (let i = 0; i < 3 && n < 3; i++) { const c = t.nearest(dig[0], dig[1], dig[2], 0, b); if (!c) break; const q = [c.x, c.y, c.z, r].map(v => Math.round(v * 1000) / 1000); n += t.carve(q); t.digs.push(q); }        // never waste a blow on a splinter that is already gone
     let cut = -1, m = NECK, j0 = Math.round((dig[1] - Y0) / CY); for (let j = Math.max(b.lo + 1, j0 - 4); j <= Math.min(b.hi - 1, j0 + 4); j++) if (t.A0[j]) { const q = t.A[j] / t.A0[j]; if (q < m || (t.A[j] < 3 && cut < 0)) { m = q; cut = j; } } if (always) cut = Math.max(b.lo + 1, Math.min(b.hi - 1, j0));
     if (cut < 0) { this.remesh(b, j0, Math.ceil(r * 1.4 / CY) + 3); return { n, wood: 1 }; } return { n, wood: 1, broke: this.split(b, cut, from) };
   }
