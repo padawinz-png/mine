@@ -26,7 +26,7 @@ export function initDebug(g) {
   tab('Sawmill', p => {
     btns(p, 'Mill', [['Start or stop', () => g.toggleMill()], ['Load a free log', () => g.loadLog()], ['Clear the line', () => g.mill().clear(), true]]);
     slider(p, 'Machine speed', 'millSpeed', .1, 6, .1, v => v.toFixed(1) + 'x'); toggle(p, 'Keep loading free logs', 'autoLoad');
-    btns(p, 'Boards on the pallet', [['Empty', () => g.fillPallet(0)], ['19', () => g.fillPallet(19)], ['Full', () => g.fillPallet(20)]]); btns(p, 'Logs on the rack', [['+1', () => g.addLogs(1)], ['+10', () => g.addLogs(10)]]);
+    btns(p, 'Boards on the pallet', [['Empty', () => g.fillPallet(0)], ['1 short', () => g.fillPallet(S.pallet - 1)], ['Full', () => g.fillPallet(S.pallet)]]); slider(p, 'Boards that fill a pallet', 'pallet', 5, 100, 5, v => v.toFixed(0)); btns(p, 'Logs on the rack', [['+1', () => g.addLogs(1)], ['+10', () => g.addLogs(10)]]);
   });
   tab('World', p => {
     const hh = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };

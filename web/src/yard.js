@@ -4,7 +4,8 @@ import { L, SPOT, groundH, pathX } from './world.js';
 import { Geo, M4 } from './props.js';
 import { rng } from './noise.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, ez = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-export const LOG = 2.6, LOG_R = .262, PALLET = 20, BOARD_PRICE = 6;          // metres, metres, boards on a full pallet, money per board
+export const LOG = 2.6, LOG_R = .262, BOARD_PRICE = 6;          // metres, metres, money per board
+export const PALLET = { size: 40, max: 100 };          // boards that make a full pallet (debug setting), and the most that fit under the stacker
 export const RACK_MAX = 22;
 const PARK = V3(8.6, 0, .9);
 export const palletSlot = i => { const row = Math.floor(i / 4), c = i % 4; return V3(((i * 7) % 5 - 2) * .008, .165 + row * .05, (c - 1.5) * .352); };
@@ -47,10 +48,10 @@ export class Yard {
   // ---- pallets
   pallet(n = 0) {
     const g = new THREE.Group(); this.palletGeo = this.palletGeo || (() => { const m = this.part(k => { for (const z of [-.62, 0, .62]) k.box(0, .055, z, 2.4, .09, .09, L.TIMBER, 1.4, { grain: 'x', tint: .9 }); for (let i = 0; i < 8; i++) k.box(-1.12 + i * .32, .12, 0, .16, .03, 1.45, L.PLANKS, 1.2, { grain: 'z', tint: 1.1 }); }, this.mat); this.group.remove(m); return m.geometry; })();
-    const b = new THREE.Mesh(this.palletGeo, this.mat), s = new THREE.InstancedMesh(this.boardGeo, this.mat, PALLET); for (let i = 0; i < PALLET; i++) { const p = palletSlot(i); s.setMatrixAt(i, M4(p.x, p.y, p.z)); } s.computeBoundingSphere(); for (const o of [b, s]) { o.castShadow = o.receiveShadow = true; g.add(o); } this.group.add(g);
+    const b = new THREE.Mesh(this.palletGeo, this.mat), s = new THREE.InstancedMesh(this.boardGeo, this.mat, PALLET.max); for (let i = 0; i < PALLET.max; i++) { const p = palletSlot(i); s.setMatrixAt(i, M4(p.x, p.y, p.z)); } s.computeBoundingSphere(); for (const o of [b, s]) { o.castShadow = o.receiveShadow = true; g.add(o); } this.group.add(g);
     const p = { g, s, n: 0, yaw: 0, box: { min: [0, 0, 0], max: [0, 0, 0], kind: 'wood' } }; this.setN(p, n); return p;
   }
-  setN(p, n) { p.n = p.s.count = Math.max(0, Math.min(PALLET, n)); p.box.max[1] = p.g.position.y + .15 + Math.ceil(p.n / 4) * .05; }
+  setN(p, n) { p.n = p.s.count = Math.max(0, Math.min(PALLET.max, n)); p.box.max[1] = p.g.position.y + .15 + Math.ceil(p.n / 4) * .05; }
   put(p, x, z, yaw) { p.yaw = yaw; p.g.position.set(x, groundH(x, z), z); p.g.rotation.y = yaw; const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)), hx = c * 1.2 + s * .72, hz = s * 1.2 + c * .72; p.box.min = [x - hx, -5, z - hz]; p.box.max = [x + hx, 0, z + hz]; this.setN(p, p.n); this.solid(p.box, true); return p; }
   grab(p, P) { this.solid(p.box, false); const i = this.pallets.indexOf(p); if (i >= 0) this.pallets.splice(i, 1); this.push = p; p.lag = 0; p.from = p.g.position.clone(); const d = p.g.rotation.y - P.yaw; p.half = Math.round(d / PI) * PI; p.off = d - p.half; }
   release() { const p = this.push; this.push = null; this.jack.visible = false; this.pallets.push(p); this.put(p, p.g.position.x, p.g.position.z, p.g.rotation.y); return p; }

@@ -12,7 +12,7 @@ import { ss } from './noise.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const native = window.Android || null;
-export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, autoLoad: false };
+export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, autoLoad: false, pallet: 40 };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { log('Save failed: ' + e.message); return false; } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 export const logs = []; export function log(m) { logs.push(new Date().toTimeString().slice(0, 8) + '  ' + m); if (logs.length > 200) logs.shift(); }
 window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.lineno || '?'))); window.addEventListener('unhandledrejection', e => log('ERROR ' + (e.reason && e.reason.message || e.reason)));
@@ -139,7 +139,7 @@ function setupYard() {
   yard = new Yard(mat, mill.green, mill.red, mill.S.bark, mill.S.smooth, shed.colliders, { play, home() { shadowDirty = true; hud(); } }); mill.yard = yard; scene.add(yard.group); let old = 0;
   try {
     if (saved.v >= 3) { yard.load(saved.yard); if (saved.pal !== undefined) mill.setPallet(yard.pallet(saved.pal)); }
-    else { const i = saved.inv || {}, b = (saved.mill && saved.mill.boards) || 0; old = Math.min(PALLET - 1, b); inv.money = Math.max(0, b - old) * BOARD_PRICE; for (let k = 0; k < Math.min(RACK_MAX, Math.floor((i.wood || 0) / 3)); k++) yard.store(k % 3 === 2 ? 1 : 0); }      // wood and boards from before logs and money existed
+    else { const i = saved.inv || {}, b = (saved.mill && saved.mill.boards) || 0; old = Math.min(PALLET.size - 1, b); inv.money = Math.max(0, b - old) * BOARD_PRICE; for (let k = 0; k < Math.min(RACK_MAX, Math.floor((i.wood || 0) / 3)); k++) yard.store(k % 3 === 2 ? 1 : 0); }      // wood and boards from before logs and money existed
     if (!mill.pal) mill.setPallet(yard.pallet(old)); mill.restore(saved.mill);
   } catch (e) { log('ERROR Saved sawmill could not be read: ' + e.message); if (!mill.pal) mill.setPallet(yard.pallet(0)); }
   delete inv.wood; if (inv.carry !== 0 && inv.carry !== 1) inv.carry = null;
@@ -158,7 +158,7 @@ function actions() {
   if (yard.push) return yard.nearTruck() ? ['Sell the pallet', '$' + yard.push.n * BOARD_PRICE, true, () => { const n = yard.sell(); inv.money += n; play('cash'); float('+$' + n, 'big'); hud(); save(); }] : ['Put the pallet down', '', true, () => { yard.release(); play('thunk'); hud(); saveSoon(); }];
   let best = 1e8, r = null; const c = (a, rad, f) => { const q = d(a, rad); if (q < best) { best = q; r = f; } };
   for (const o of yard.loose) c(o, 2.3, () => ['Pick up the log', '', true, () => lifted(yard.take(o))]); if (forest.active.length) for (const o of logsNow) if (o.b.t.bodies && o.b.t.bodies.includes(o.b)) c(o.p, 2.3, () => ['Pick up the log', '', true, () => { forest.remove(o.b); logsNow = forest.logs(); lifted(o.sp); }]);
-  for (const p of [...yard.pallets, ...(mill.pal && mill.pal.n ? [mill.pal] : [])]) c(p.g.position, 3.1, () => ['Move the pallet', p.n + '/' + PALLET + ' boards', true, () => grabPallet(p)]);
+  for (const p of [...yard.pallets, ...(mill.pal && mill.pal.n ? [mill.pal] : [])]) c(p.g.position, 3.1, () => ['Move the pallet', p.n + '/' + PALLET.size + ' boards', true, () => grabPallet(p)]);
   if (yard.rack.length) c(SPOT.rack, 2.4, () => ['Take a log from the rack', '', true, () => lifted(yard.unstore())]);
   c(SPOT.lever, 2.2, () => [mill.on ? 'Stop the sawmill' : 'Start the sawmill', '', true, toggleMill]);
   c(shed.bench, 2.7, () => { const k = COST[inv.axe]; return [k ? 'Sharpen axe to level ' + (inv.axe + 1) : 'Axe is as sharp as it gets', k ? '$' + k : '', !!k && inv.money >= k, sharpen, inv.saw ? null : ['Buy chainsaw', '$' + SAW_PRICE, inv.money >= SAW_PRICE, buySaw]]; });
@@ -220,7 +220,7 @@ function applyTime(env) {
   if (env) { const tc = u.top.value.clone(), g = tc.getHSL({}); u.top.value.lerp(C(0x8d9096).multiplyScalar(g.l * 1.6), .75); const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matTool.envMap = envRT.texture; if (o) o.dispose(); m.geometry.dispose(); u.top.value.copy(tc); }
 }
 function applySettings() {
-  scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS]) m.wireframe = S.wire; setVolume(S.volume);
+PALLET.size = S.pallet; if (mill && yard) hud(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS]) m.wireframe = S.wire; setVolume(S.volume);
   const ms = [0, 1024, 2048][S.shadows]; sun.castShadow = ms > 0; if (ms && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } shadowDirty = true;
   for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass); $('stats').style.display = S.stats ? 'block' : 'none'; $('down').style.display = S.fly ? 'flex' : 'none'; $('lamp').classList.toggle('on', S.lamp); setMarks(); setBoxes(); resize(); store.set('lumber.settings', S);
 }
@@ -235,7 +235,7 @@ function resize() { cam.fov = viewFov(); vmCam.fov = upright() ? 62 : 44;
 const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, millShadow = 0;
 function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
-  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
+  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } fullSign(); if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + 1.58 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animHeld(dt); animBits(dt);
   const q = cam.position, under = inShed(q.x, q.z, .2) && q.y < 4, lit = under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
@@ -272,7 +272,9 @@ function setupInput() {
   const stop = () => { input.mx = input.my = 0; input.mine = input.jump = input.down = false; input.keys = {}; }; document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); save(); suspend(true); } else suspend(false); }); addEventListener('blur', stop);
   window.onAppPause = () => { stop(); save(); paused = true; suspend(true); }; window.onAppResume = () => { paused = false; suspend(false); };
 }
-function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET; $('pal').classList.toggle('full', mill.boards >= PALLET); $('palt').textContent = mill.boards >= PALLET ? 'Pallet full' : 'Pallet'; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
+// the sign that says why the mill has stopped, shown while the player is around the yard
+let signOn = false; function fullSign() { const v = mill.on && !!mill.pal && mill.full && Math.hypot(P.x, P.z + 5) < 26; if (v !== signOn) { signOn = v; $('sign').classList.toggle('on', v); } }
+function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET.size; const full = mill.boards >= PALLET.size; $('pal').classList.toggle('full', full); $('palt').textContent = full ? 'Pallet full' : 'Pallet'; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
 let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 3, inv, yard: yard.save(), pal: mill.pal ? mill.pal.n : 0, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }

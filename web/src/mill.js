@@ -154,7 +154,7 @@ export class Mill {
   setOn(v) { this.on = v; this.ev.play(v ? 'steam' : 'click'); }
   save() { return { on: this.on, items: this.items.map(i => i.s === 5 ? [5, i.done || 0, i.sp] : [i.s, 0, i.sp]) }; }
   restore(q) { if (!q) return; this.on = !!q.on; this.pow = this.on ? 1 : 0; for (const [s, d, sp] of (q.items || []).slice(0, 9)) if (STAGES[s]) { const it = this.item(sp ? 1 : 0); it.s = s; it.z = -2.95; if (s === 5) { it.done = d; it.t = d * SLIDE; } this.items.push(it); } this.settle(); this.pose(); }
-  get full() { return !this.pal || this.pal.n >= PALLET; }
+  get full() { return !this.pal || this.pal.n >= PALLET.size; }
   get boards() { return this.pal ? this.pal.n : 0; }
   // a fresh pallet is lowered into place under the stacker
   newPallet(p) { this.pal = null; this.next = { p, t: 0 }; p.g.position.set(XS, 1.1, ZS); }
@@ -239,8 +239,8 @@ export class Mill {
           const b = t - i * SLIDE, gone = Math.min(N - 1, Math.floor(t / SLIDE)), left = cl((t - gone * SLIDE - 1.9) / .7) + gone, y = LY + .21, order = i;          // top board leaves first, the rest rise to the same height
           if (b <= 0) { show(it.rough[i], M, XT, LY + S.bz(N - 1) + (Math.max(0, left) - order) * PITCH + (y - LY - S.bz(N - 1)) * 1, LINE); continue; }
           const x = lerp(XT, XS, cl(b / (SLIDE - .1))), inn = x + 1.2 > XP, out = x - 1.2 < XP; if (out) show(it.rough[i], inn ? C.P[0] : M, x, y, LINE); if (inn && b < SLIDE) show(it.smooth[i], out ? C.P[1] : M, x, y, LINE);
-          const c = b - SLIDE; if (c >= 0 && c < 1.6) { const q = this.slot(Math.min(PALLET - 1, Math.max(0, this.boards - (i < (it.done || 0) ? 1 : 0)))), u = ez(cl((c - .35) / .75)), up = 1.72, yy = c < .45 ? lerp(y, up, ez(cl((c - .1) / .35))) : lerp(up, q.y, ez(cl((c - 1.0) / .55))); lz = lerp(LINE, q.z, u); ly = yy; held = true; if (i >= (it.done || 0)) show(it.smooth[i], M, XS, yy, lz); }
-          else if (c >= 1.6 && c < SLIDE) { const q = this.slot(Math.min(PALLET - 1, Math.max(0, this.boards - 1))), u = ez((c - 1.9) / .65); lz = lerp(q.z, LINE, u); ly = lerp(lerp(q.y, 1.75, ez((c - 1.6) / .4)), y + .02, ez((c - 2.3) / .35)); }
+          const c = b - SLIDE; if (c >= 0 && c < 1.6) { const q = this.slot(Math.min(PALLET.max - 1, Math.max(0, this.boards - (i < (it.done || 0) ? 1 : 0)))), u = ez(cl((c - .35) / .75)), up = 1.72, yy = c < .45 ? lerp(y, up, ez(cl((c - .1) / .35))) : lerp(up, q.y, ez(cl((c - 1.0) / .55))); lz = lerp(LINE, q.z, u); ly = yy; held = true; if (i >= (it.done || 0)) show(it.smooth[i], M, XS, yy, lz); }
+          else if (c >= 1.6 && c < SLIDE) { const q = this.slot(Math.min(PALLET.max - 1, Math.max(0, this.boards - 1))), u = ez((c - 1.9) / .65); lz = lerp(q.z, LINE, u); ly = lerp(lerp(q.y, 1.75, ez((c - 1.6) / .4)), y + .02, ez((c - 2.3) / .35)); }
         }
       }
     }
