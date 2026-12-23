@@ -1,7 +1,7 @@
 """Generates the tileable 512px texture layers (albedo+roughness, normal) used by the game.
 Usage: python tools/textures.py   (needs numpy, scipy, pillow)"""
 import numpy as np, os
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy.spatial import cKDTree
 N=512
 OUT=os.path.join(os.path.dirname(__file__),'../web/assets')
@@ -31,6 +31,21 @@ def ramp(t,*cs):
 def nrm(h,k):
     gx=(np.roll(h,-1,1)-np.roll(h,1,1))*k*N/512;gy=(np.roll(h,-1,0)-np.roll(h,1,0))*k*N/512
     n=np.stack([-gx,gy,np.ones_like(h)],-1);return n/np.linalg.norm(n,axis=-1)[...,None]
+def scatter(n,seed,shape,base,colors,wmin,wmax,lmin,lmax,flat=0.):
+    """Paints n small overlapping leaves or needles; returns colour and height."""
+    r=np.random.default_rng(seed);c=Image.new('RGB',(N,N),base);h=Image.new('L',(N,N),0);dc,dh=ImageDraw.Draw(c),ImageDraw.Draw(h);P=np.array([rgb(q) for q in colors])
+    for i in range(n):
+        x,y=r.random(2)*N;a=r.normal(np.pi/2,.7) if flat else r.random()*6.283;l=r.uniform(lmin,lmax);w=r.uniform(wmin,wmax);k=i/n;q=P[r.integers(len(P))]*(.45+.62*k)*r.uniform(.85,1.12);ca,sa=np.cos(a),np.sin(a);bend=r.normal(0,.12)*l
+        for ox in (-N,0,N):
+            for oy in (-N,0,N):
+                X,Y=x+ox,y+oy
+                if not(-l<X<N+l and -l<Y<N+l): continue
+                p=lambda s:[(X+ca*u-sa*v*s,Y+sa*u+ca*v*s) for u,v in shape(l,w,bend)]
+                f=lambda z:tuple(int(min(1,max(0,e))*255) for e in q*z);up,dn=p(1),p(-1)
+                dc.polygon(up,fill=f(1.08));dc.polygon(dn,fill=f(.84));dh.polygon(up,fill=int(60+170*k));dh.polygon(dn,fill=int(45+165*k))
+    return np.asarray(c)/255.,np.asarray(h)/255.
+leaf=lambda l,w,b:[(-l/2,0),(-l*.22,w*.42),(l*.08,w*.5),(l*.34,w*.26),(l/2,0)]
+needle=lambda l,w,b:[(-l/2,0),(-l/4,w/2+b*.6),(l/4,w/2+b*.6),(l/2,0)]
 L=[]
 def add(name,c,h,k,rough): L.append((name,np.clip(c,0,1),nrm(h,k),np.clip(np.broadcast_to(rough,h.shape),0,1),h))
 def rockbase(seed):
@@ -41,47 +56,64 @@ def rockbase(seed):
 a,b,ck,o,o2,h=rockbase(1)
 c=ramp(.5+.75*a+.45*b+.10*(o2-.5),'4b4743','77716a','938c82','b7afa3');st=ss(.05,.4,fbm(3,3,5,77))[...,None];c=c*(1-.32*st)+.32*st*c*np.array([1.35,1.0,.68]);c*=(.45+.55*ck)[...,None]
 add('rock',c,h,9,.88-.05*b)
-# 1 coal
-e,_,o,_=cells(120,11,.04,1.4);e2,_,o2,_=cells(600,12,.03);h=.6*o+.35*o2+.12*fbm(16,16,5,13);sh=ss(.55,1.,o2)
-add('coal',ramp(.25*o+.35*o2+.25*fbm(8,8,5,14)+.15,'08080a','17171b','2a2b31','474a54')*(.55+.45*ss(0,.012,e))[...,None],h,5,.50-.30*sh)
-# 2 gold ore, 3 crystal ore : rock with veins
-for nm,seed,cs,rgh in(('gold',21,('7a4a10','d99a26','ffd766'),.28),('gem',31,('0b5f66','1fb9b3','9ffbf0'),.14)):
-    a,b,ck,o,o2,h=rockbase(seed);v=fbm(3,3,5,seed+7,.55,True);e,_,q,_=cells(260,seed+8,.03);m=ss(.62,.74,v+.25*(q-.5))
-    c=ramp(.42+.7*a+.4*b,'4b4743','77716a','938c82')*(.5+.5*ck)[...,None];g=ramp(.2+.65*q+.3*b,*cs)*(.6+.4*ss(0,.01,e))[...,None]
-    add(nm,c*(1-m[...,None])+g*m[...,None],h+m*(.25+.5*q),7,(1-m)*.88+m*rgh)
+# 1 pine bark : tall plates split by deep fissures
+X=xx*7+.45*fbm(5,3,5,11);k=np.floor(X);ed_=np.minimum(X%1,1-X%1);r_=np.random.default_rng(12).random(64);Y=yy*3+r_[(k%7).astype(int)]*3+.25*fbm(8,4,4,13);eh=np.minimum(Y%1,1-Y%1)
+g=fbm(30,5,6,14,.65);pl=ss(.03,.24,ed_+.10*g)*ss(.0,.07,eh+.05*g+.02);o=r_[((k%7)*3+np.floor(Y)%3).astype(int)]
+c=ramp(.30+.55*g+.35*(o-.5)+.25*pl,'2e231b','5a4637','84705c','a8947e')*(.30+.70*pl)[...,None];mo=ss(.12,.4,fbm(3,2,5,15))*.35;c=c*(1-mo[...,None])+mo[...,None]*c*np.array([.88,1.08,.62])
+add('bark',c,pl*.9+g*.35,9,.95)
+# 2 fresh split wood (grain along v)
+g=fbm(34,2,6,21,.62);g2=fbm(9,1,5,22);sp=ss(.60,.80,fbm(20,1,4,23,.6,True))
+add('wood',ramp(.55+.55*g+.45*g2-.25*sp,'a9713a','cf9a5c','e6bd84','f3d9aa'),g*.6-sp*.4,5,.8)
+# 3 birch bark
+g=fbm(6,20,6,31,.6);l=ss(.30,.46,fbm(5,26,3,32)+.12*noise(3,5,33));sc=ss(.42,.62,fbm(4,4,4,34)+.1*g)
+c=ramp(.62+.5*g,'b5aca0','ddd6cb','f4f0e8')*(1-.82*l)[...,None]+.82*l[...,None]*rgb('2a2420');c=c*(1-.7*sc[...,None])+.7*sc[...,None]*rgb('3a322b')
+add('birch',c,g*.4-l*.5-sc*.5,5,.75)
 # 4 grass ground
 n=fbm(6,6,7,41,.7);f=fbm(64,16,3,42);f2=fbm(16,64,3,43);t=.5+.5*n+.45*np.where(noise(5,5,44)>0,f,f2)
-add('grass',ramp(t,'2b3216','4f5a26','7a7a3a','a99a5c'),n*.5+f*.4+f2*.4,5,.95)
+n=fbm(4,4,5,45);c,h=scatter(6500,46,needle,'#1d2a0c',['4c6422','5f7a2b','77893a','8f9446','546c26'],2.2,3.6,18,40,1);add('grass',c*(.95+.6*n)[...,None],h,5,.95)
 # 5 snow
 n=fbm(4,4,8,51,.5);add('snow',ramp(.6+.5*n,'c9d6e6','e6edf5','fbfdff'),n,2.5,.6)
 # 6 gravel path
 e,_,o,d=cells(900,61,.012);m=ss(.25,.7,o+.6*fbm(5,5,4,62));n=fbm(6,6,7,63,.65);peb=ss(.0,.012,e)*m
 add('gravel',ramp(.45+.7*n,'4d443b','74695d','94897b')*(1-.8*peb[...,None])+.8*peb[...,None]*ramp(o*.8+.2*n+.1,'5d554d','8d857b','b5aca0'),n*.4+peb*.5*(1-ss(0,.03,d)*.5),5,.93)
-# 7 fresh broken rock (lighter)
-a,b,ck,o,o2,h=rockbase(71);add('fresh',ramp(.55+.6*a+.5*b,'6b645c','958c81','b5ab9e','cfc6b8')*(.55+.45*ck)[...,None],h,10,.9)
+# 7 end grain : growth rings centred in the tile
+dx,dy=xx-.5,yy-.5;rr=np.hypot(dx,dy)+.012*fbm(4,4,5,71);an=np.arctan2(dy,dx);q=np.sin(rr*2*np.pi*26+1.5*fbm(3,3,3,72));cr=ss(.965,.995,np.cos(an*3+2.2*fbm(2,2,3,73)))*ss(.05,.12,rr)*ss(.42,.2,rr)
+c=ramp(.62-.55*rr+.22*q+.2*fbm(24,24,4,74),'9a6232','cb9355','e6bf88','f5deb4')*(1-.65*cr)[...,None];add('rings',c,q*.3-cr*.8,4,.85)
 # 8 weathered round timber (grain along v)
 g=fbm(40,2,5,81,.6);g2=fbm(14,1,5,82,.6);cr=ss(.52,.75,fbm(26,1,4,83,.6,True))*ss(-.1,.25,fbm(6,3,3,84));mo=ss(.12,.45,fbm(3,3,6,85))*.55
 c=ramp(.5+.7*g+.5*g2,'4e443a','7c7063','a09487','bdb3a5');c*=(1-.72*cr)[...,None];c=c*(1-mo[...,None])+mo[...,None]*c*np.array([1.18,.92,.60])
 add('timber',c,g*.5+g2*.4-cr*.8,7,.9)
 # 9 planks
 k=4;pi=np.floor(xx*k).astype(int);ed=np.minimum((xx*k)%1,1-(xx*k)%1);r=np.random.default_rng(91).random(k)[pi];g=np.roll(fbm(48,2,5,92,.6),0,0);g=np.where(pi%2==0,g,np.roll(g,170,0));gap=ss(.0,.035,ed)
-c=ramp(.42+.65*g+.35*(r-.5)+.25*fbm(8,2,4,93),'38291b','664a2f','8e6d47','b0905f')*(.18+.82*gap)[...,None];add('planks',c,g*.4+gap*.8,6,.85)
+c=ramp(.42+.65*g+.35*(r-.5)+.25*fbm(8,2,4,93),'4e3a26','80603d','a88356','c9a873')*(.22+.82*gap)[...,None];add('planks',c,g*.4+gap*.8,6,.85)
 # 10 steel with rust
-s=fbm(4,90,4,101,.6);n=fbm(5,5,8,102,.68);ru=ss(.10,.24,n);c=ramp(.5+.45*s+.3*n,'565a60','868b92','b4b9c0','dde1e6')
-add('steel',c*(1-ru[...,None])+ru[...,None]*ramp(.5+fbm(20,20,5,103),'2e1a10','5d331c','8a5530'),s*.15+n*.35+ru*.15,4,(.30+.12*s)*(1-ru)+.85*ru)
+s=fbm(12,60,4,101,.6);n=fbm(5,5,8,102,.68);pit=fbm(40,40,3,104);ru=ss(.16,.34,n);c=ramp(.55+.22*s+.45*n+.12*pit,'4c4d4f','77797b','9d9fa0','c3c4c4')
+add('steel',c*(1-ru[...,None])+ru[...,None]*ramp(.5+fbm(20,20,5,103),'2e1a10','5d331c','8a5530'),s*.06+n*.45+pit*.12+ru*.12,4,(.36+.10*n)*(1-ru)+.85*ru)
 # 11 leather
 e,_,o,_=cells(1500,111,.01);n=fbm(4,4,7,112,.6);add('leather',ramp(.45+.7*n+.15*(o-.5),'2e1d10','573820','80552f','9d7143')*(.7+.3*ss(0,.008,e))[...,None],ss(0,.012,e)*.35+n*.7,5,.62+.15*n)
-# 12 cloth
-w=np.sin(xx*2*np.pi*64)*np.sin(yy*2*np.pi*64);n=fbm(4,4,7,121,.6);add('cloth',ramp(.5+.6*n+.16*w,'1d2833','2f4051','4a6074'),w*.25+n*.6,4,.95)
+# 12 red plaid flannel
+w=np.sin(xx*2*np.pi*64)*np.sin(yy*2*np.pi*64);s1=((xx*4)%1<.5).astype(float);s2=((yy*4)%1<.5).astype(float);n=fbm(4,4,7,121,.6);tw=((xx*128+yy*128)%1<.5)
+m=np.clip((s1+s2)/2+.10*np.where(tw,1,-1)*(s1!=s2),0,1);ln=np.maximum((abs((xx*4)%1-.25)<.02),(abs((yy*4)%1-.25)<.02))
+c=ramp(1-m,'241313','6e1c18','b5302a')*(.85+.35*n+.12*w)[...,None];c=c*(1-.35*ln[...,None])+.35*ln[...,None]*rgb('d9c7a0');add('cloth',c,w*.25+n*.6,4,.95)
 # 13 pine needles
-n=fbm(30,10,5,131,.65);m=fbm(4,4,5,132);add('pine',ramp(.45+.8*n+.4*m,'101c0e','21381a','3c5a2a','5f7a3c'),n,6,.95)
+c,h=scatter(5200,131,needle,'#0c160a',['22401d','2f5427','3f6a30','587f38','2a4a26'],2.4,3.8,20,40,1);add('pine',c*(.85+.5*fbm(4,4,5,132))[...,None],h,5,.95)
 # 14 handle wood (polished)
 g=fbm(26,1,6,141,.62);g2=fbm(6,1,4,142);add('handle',ramp(.5+.75*g+.4*g2,'4a2c14','7d5028','a8743d','c4925a'),g*.4,4,.55)
 # 15 straw / dry leaf
 g=fbm(50,3,4,151,.6);add('straw',ramp(.5+.7*g,'8a6a35','c09a55','e6c98a'),g,4,.95)
+# 16 broad leaves
+c,h=scatter(2600,161,leaf,'#1d2c0c',['4f7424','6b8f2e','83a53b','a3b84e','5c8229','b7bd55'],11,17,22,34);add('leaves',c*(.9+.35*fbm(5,5,4,165))[...,None],h,5,.8)
+# 17 forest floor : brown needles, twigs, moss
+n=fbm(5,5,6,174,.6);mo=ss(.04,.30,fbm(4,4,6,175))*.8;b=ramp(.45+.6*n+.4*fbm(60,60,3,172),'2c2016','4d3823','6d5033');c,h=scatter(5200,171,needle,'#000000',['7a5733','936d42','5f4226','a8834f','6d4c2c','4c3520'],2.2,3.6,16,40);m=(h>.02);g=fbm(50,50,4,176)
+c=np.where(m[...,None],c,b);c2,h2=scatter(130,177,leaf,'#000000',['a5813f','8a5a2a','b8934a','6e4a26'],8,12,15,22);c=np.where((h2>.02)[...,None],c2,c);h=np.maximum(h*.7,h2);c=c*(1-mo[...,None])+mo[...,None]*ramp(.45+.7*g+.3*n,'2b3a12','50651f','7f913c');add('forest',c,h*.6*(1-mo)+n*.5+mo*g*.5,5,.96)
+# 18 wooden shingles
+ro=np.floor(yy*6);X=xx*7+(ro%2)*.5+.1*np.sin(ro*5);k=np.floor(X)%7;v=(yy*6)%1;r_=np.random.default_rng(181).random((6,8));o=r_[ro.astype(int)%6,k.astype(int)];ex=np.minimum(X%1,1-X%1);g=fbm(60,5,5,182,.6);gp=ss(0,.035,ex)*ss(0,.10,v)
+c=ramp(.35+.5*g+.55*(o-.3),'3b2f26','6b5a4a','94836f','b3a48f')*(.22+.78*gp)[...,None];mo=ss(.15,.4,fbm(3,3,5,183))*.5;c=c*(1-mo[...,None])+mo[...,None]*c*np.array([.8,1.1,.55]);add('shingle',c,v*.9+gp*.5+g*.25,7,.93)
+# 19 sharpened steel
+s=fbm(4,110,4,191,.6);add('blade',ramp(.62+.4*s+.2*fbm(5,5,4,192),'8d949b','c3c9cf','eef1f4'),s*.12,3,.34+.08*s)
 os.makedirs(OUT,exist_ok=True)
-A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(4)],0)
-NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(4)],0)
+A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(5)],0)
+NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(5)],0)
 Image.fromarray((A*255).astype('uint8')).save(OUT+'/albedo.jpg',quality=88)
 Image.fromarray((NN*255).astype('uint8')).save(OUT+'/normal.jpg',quality=90,subsampling=0)
 print([l[0] for l in L])

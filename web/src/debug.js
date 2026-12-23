@@ -13,14 +13,15 @@ export function initDebug(g) {
   const sync = () => syncs.forEach(f => f());
 
   tab('Player', p => {
-    btns(p, 'Teleport', [['Entrance', () => go('entrance')], ['Tunnel end', () => go('tunnel')], ['Above mine', () => go('cliff')], ['Summit', () => go('summit')]]);
+    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Forest', () => go('forest')]]);
     toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
-  tab('Mining', p => {
-    slider(p, 'Chip size', 'power', .35, 2.5, .01); slider(p, 'Swing speed', 'swing', .5, 5, .1, v => v.toFixed(1) + 'x'); slider(p, 'Reach', 'reach', 1.5, 12, .1, v => v.toFixed(1) + ' m'); toggle(p, 'Auto mine', 'autoMine'); toggle(p, 'X-ray ores', 'xray');
-    btns(p, 'Blast where you look', [['Small', () => { hide(); g.blast(1.6); }], ['Big', () => { hide(); g.blast(3.2); }], ['Huge', () => { hide(); g.blast(6); }]]);
-    btns(p, 'Give', [['+10 coal', () => g.give('coal', 10)], ['+10 gold', () => g.give('gold', 10)], ['+10 gems', () => g.give('gem', 10)], ['Clear', () => g.clearInv()]]);
-    btns(p, 'Mountain', [['Restore all rock', () => g.resetWorld(), true]]);
+  tab('Chopping', p => {
+    slider(p, 'Chip size', 'power', .06, .5, .01); slider(p, 'Swing speed', 'swing', .5, 5, .1, v => v.toFixed(1) + 'x'); slider(p, 'Reach', 'reach', 1.5, 8, .1, v => v.toFixed(1) + ' m'); toggle(p, 'Auto chop', 'autoMine'); toggle(p, 'One hit cuts', 'oneHit'); toggle(p, 'Show trees through everything', 'mark');
+    btns(p, 'Fell nearest trees', [['1', () => { hide(); g.fell(1); }], ['5', () => { hide(); g.fell(5); }], ['20', () => { hide(); g.fell(20); }]]);
+    btns(p, 'Axe level', [1, 2, 3, 4].map(n => [String(n), () => g.setAxe(n)]));
+    btns(p, 'Wood', [['+10', () => g.give(10)], ['+100', () => g.give(100)], ['Clear counts', () => g.clearInv()]]);
+    btns(p, 'Forest', [['Regrow all trees', () => g.regrow(), true]]);
   });
   tab('World', p => {
     const hh = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -49,7 +50,7 @@ export function initDebug(g) {
     else if (m.type === 'error') fail(m.message);
   };
   const go = w => { g.teleport(w); hide(); };
-  const upd = () => { if (cur !== 'Info') return; const r = g.renderer(), m = performance.memory, c = r.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); info.textContent = `Version      ${g.version()}\nFPS          ${g.stats.fps.toFixed(0)}  (${g.stats.ms.toFixed(1)} ms)\nTriangles    ${g.stats.tris.toLocaleString()}\nDraw calls   ${g.stats.calls}\nResolution   ${r.domElement.width} x ${r.domElement.height}\nPosition     ${g.P.x.toFixed(2)}, ${g.P.y.toFixed(2)}, ${g.P.z.toFixed(2)}\nHits / holes ${g.inv.hits} / ${g.digs().length}\nMemory       ${m ? (m.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : 'n/a'}\nGPU          ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'}\nBrowser      ${(navigator.userAgent.match(/Chrome\/[\d.]+/) || ['?'])[0]}`; logv.textContent = g.logs.slice(-60).reverse().join('\n') || 'Log is empty.'; };
+  const upd = () => { if (cur !== 'Info') return; const r = g.renderer(), m = performance.memory, c = r.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); info.textContent = `Version      ${g.version()}\nFPS          ${g.stats.fps.toFixed(0)}  (${g.stats.ms.toFixed(1)} ms)\nTriangles    ${g.stats.tris.toLocaleString()}\nDraw calls   ${g.stats.calls}\nResolution   ${r.domElement.width} x ${r.domElement.height}\nPosition     ${g.P.x.toFixed(2)}, ${g.P.y.toFixed(2)}, ${g.P.z.toFixed(2)}\nTrees        ${g.forest().left()} standing, ${g.inv.felled} felled\nHits         ${g.inv.hits}\nMemory       ${m ? (m.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : 'n/a'}\nGPU          ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'}\nBrowser      ${(navigator.userAgent.match(/Chrome\/[\d.]+/) || ['?'])[0]}`; logv.textContent = g.logs.slice(-60).reverse().join('\n') || 'Log is empty.'; };
   const show = () => { sync(); root.classList.add('on'); timer = setInterval(upd, 500); upd(); }, hide = () => { root.classList.remove('on'); clearInterval(timer); };
   close.onclick = hide; document.getElementById('dbg').onclick = () => root.classList.contains('on') ? hide() : show(); window.onBack = () => { if (root.classList.contains('on')) { hide(); return true; } return false; };
   T.Player.b.click();
