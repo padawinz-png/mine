@@ -128,7 +128,7 @@ const swapTool = () => { inv.tool = inv.tool === 'saw' ? 'axe' : 'saw'; swingT =
 
 // ---------- the sawmill
 const far = (x = P.x) => 1 / (1 + Math.hypot(Math.max(0, Math.abs(P.x - x) - 1), P.z + 6.7) * .16), millEvents = { chips, dust, dirty() { shadowDirty = true; }, play(k) { if (!ready || Math.hypot(P.x, P.z) < 35) play(k); }, smoke(p) { puffs.push({ x: p.x, y: p.y, z: p.z, vx: .35 + rnd(.15), vy: 1.0 + Math.random() * .3, vz: rnd(.2), s: .5, t: 0, l: 3.4, g: 1.1 }); while (puffs.length > 90) puffs.shift(); }, board() { inv.sawn++; if (mill.full) { play('alarm'); float('The pallet is full. Move it to go on.', 'wood'); } hud(); saveSoon(); shadowDirty = true; } };
-const loadLog = (sp = Math.random() < .3 ? 1 : 0) => { if (!mill.load(sp)) { float('The log deck is full', 'wood'); play('click'); return false; } if (!mill.on) float('Start the mill at the lever', 'wood'); hud(); saveSoon(); return true; };
+const loadLog = (sp = Math.random() < .3 ? 1 : 0) => { if (mill.queued() < 4 && !mill.topClear()) { float('Let the log roll down first', 'wood'); return false; } if (!mill.load(sp)) { float('The log deck is full', 'wood'); play('click'); return false; } if (!mill.on) float('Start the mill at the lever', 'wood'); hud(); saveSoon(); return true; };
 function setupYard() {
   yard = new Yard(mat, mill.green, mill.red, mill.S.bark, mill.S.smooth, shed.colliders, { play, home() { shadowDirty = true; hud(); } }); mill.yard = yard; scene.add(yard.group); let old = 0;
   try {

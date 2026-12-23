@@ -44,6 +44,7 @@ function disc(G, r, teeth, th, lay = L.BLADE, tint = .85) {        // a circular
   const P = (a, q, s) => V3(Math.cos(a) * q, Math.sin(a) * q, s * th); for (let i = 0; i < teeth; i++) { const a = i / teeth * 2 * PI, b = (i + 1) / teeth * 2 * PI, t = tint * (i % 6 ? 1 : .55); for (const s of [-1, 1]) { const T = p => G.tri(s > 0 ? p : [p[0], p[2], p[1]], lay, p.map(v => [v.x * 1.5, v.y * 1.5]), .95, t); T([P(a, 0, s), P(a, r, s), P(b, r, s)]); T([P(a, r, s), P(a + .02, r * 1.09, s), P(b, r, s)]); } }
 }
 
+const GAP = .5;     // closest two logs can lie on the deck
 export class Mill {
   constructor(mat, matD, mk, ev) {
     this.ev = ev; this.mk = mk; this.items = []; this.on = false; this.pow = 0; this.t = 0; this.ang = 0; this.pal = null; this.next = null; this.group = new THREE.Group(); this.colliders = []; this.anim = []; this.emit = {}; this.active = false; this.cutting = 0;
@@ -147,7 +148,9 @@ export class Mill {
   // ---- logs on the line
   item(sp = 0) { const S = this.S, g = new THREE.Group(), m = (geo, mt = this.mat) => { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = true; o.visible = false; g.add(o); return o; }; this.group.add(g); return { sp, s: 0, t: 0, z: null, roll: 0, fx: {}, g, bark: m(S.bark[sp]), old: m(S.sec[0]), now: m(S.sec[0]), slab: m(S.slab[0]), pack: m(S.pack), ends: S.ends.map(e => m(e)), rough: [...Array(N)].map(() => m(S.rough)), smooth: [...Array(N)].map(() => m(S.smooth)) }; }
   queued() { return this.items.filter(i => i.s === 0).length; }
-  load(sp = 0) { if (this.queued() >= 4) return false; const it = this.item(sp); it.z = -2.95; it.roll = 0; this.items.push(it); this.pose(); this.ev.play('split'); this.ev.dirty(); return true; }
+  // the top of the deck is free once the last log has rolled out of the way
+  topClear() { return !this.items.some(i => i.s === 0 && i.z > -2.95 - GAP); }
+  load(sp = 0) { if (this.queued() >= 4 || !this.topClear()) return false; const it = this.item(sp); it.z = -2.95; it.roll = 0; this.items.push(it); this.pose(); this.ev.play('split'); this.ev.dirty(); return true; }
   setOn(v) { this.on = v; this.ev.play(v ? 'steam' : 'click'); }
   save() { return { on: this.on, items: this.items.map(i => i.s === 5 ? [5, i.done || 0, i.sp] : [i.s, 0, i.sp]) }; }
   restore(q) { if (!q) return; this.on = !!q.on; this.pow = this.on ? 1 : 0; for (const [s, d, sp] of (q.items || []).slice(0, 9)) if (STAGES[s]) { const it = this.item(sp ? 1 : 0); it.s = s; it.z = -2.95; if (s === 5) { it.done = d; it.t = d * SLIDE; } this.items.push(it); } this.settle(); this.pose(); }
@@ -158,22 +161,38 @@ export class Mill {
   setPallet(p) { this.next = null; this.pal = p; this.yard.put(p, XS, ZS, 0); }
   settle() { let k = 0; for (const i of this.items) if (i.s === 0) i.z = this.waitZ(k++); }
   waitZ(k) { return LINE + .78 + k * .56; }
+  // logs roll down the sloping deck by their own weight, with the engine on or off, and stop against the log ahead
+  rollDown(dt, near) {
+    let k = 0, ahead = -1e9, moved = false;
+    for (const it of this.items) {
+      if (it.s !== 0) continue;
+      const stop = Math.max(this.waitZ(k++), ahead + GAP), left = it.z - stop;
+      if (left > 0) {
+        it.v = Math.min(1.5, (it.v || 0) + 1.8 * dt); const dz = Math.min(left, it.v * dt);
+        it.z -= dz; it.roll -= dz / R0; moved = true;
+        if (left - dz < 1e-4 && it.z <= this.waitZ(k - 1) + 1e-4) { if (near && it.v > .4) this.ev.play('thunk', XIN); it.v = 0; }
+      } else it.v = 0;
+      ahead = it.z;
+    }
+    return moved;
+  }
   clear() { for (const i of this.items) this.group.remove(i.g); this.items = []; this.pose(); this.ev.dirty(); }
 
 
   update(dt, speed, P) {
     const run = this.on && !this.full; if (this.next) { const q = this.next; q.t += dt; q.p.g.position.y = 1.1 * (1 - ez(q.t / .9)); if (q.t > .95) this.setPallet(q.p); this.ev.dirty(); } this.light.material.color.setHex(this.pal && this.full ? (this.t % .8 < .4 ? 0xff2a1a : 0x551008) : run ? 0x33ff55 : 0x806a20); this.pow += ((run ? 1 : 0) - this.pow) * Math.min(1, dt * (run ? .9 : this.on ? 2.5 : .6)); if (this.pow < .002) this.pow = 0; const d = this.on && this.full ? 0 : dt * this.pow * speed, dist = Math.hypot(Math.max(0, Math.abs(P.x + 2) - 11), P.z + 6.7), nearBy = dist < 32; this.cutting = 0; this.t += dt;
+    const rolling = this.rollDown(dt, nearBy);
     if (d > 0) {
       this.ang += d; if (!this.items.some(i => i.hold)) this.feed = (this.feed || 0) + d; let k = 0; const busy = new Set(this.items.map(i => i.s));
       for (const it of this.items) {
-        if (it.s === 0) { const z = this.waitZ(k), first = k === 0; k++; const dz = Math.max(z - it.z, -d * .8); if (dz) { it.z += dz; it.roll += dz / R0; } if (first && Math.abs(z - it.z) < .01 && !busy.has(1)) { it.s = 1; it.t = 0; busy.add(1); this.ev.play('wood'); k--; } continue; }
+        if (it.s === 0) { const first = k === 0; k++; if (first && Math.abs(this.waitZ(0) - it.z) < .01 && !busy.has(1)) { it.s = 1; it.t = 0; busy.add(1); this.ev.play('wood'); k--; } continue; }
         const name = STAGES[it.s], was = it.t; it.t = Math.min(DUR[name], it.t + d); if (it.s === 1) { const stop = .9 + (HOLD - XIN) / (-8.95 - XIN) * 6.3; it.hold = false; if (was <= stop && it.t > stop && busy.has(2)) { it.t = stop; it.hold = true; } } if (it.t !== was) this.events(it, was, nearBy);
         if (it.t >= DUR[name]) { if (it.s === 5) it.end = true; else if (!busy.has(it.s + 1)) { busy.delete(it.s); it.s++; it.t = 0; it.fx = {}; busy.add(it.s); } }
       }
       for (const i of this.items) if (i.end) this.group.remove(i.g); this.items = this.items.filter(i => !i.end);
     }
     const flying = this.pow > .05; if (nearBy && flying) { this.puffT = (this.puffT || 0) - dt * this.pow * speed; if (this.puffT <= 0) { this.puffT = .34; this.ev.smoke(this.chimney); } }
-    if (nearBy && (d > 0 || this.active)) this.pose(); this.active = d > 0; return nearBy && d > 0;
+    if (nearBy && (d > 0 || rolling || this.active)) this.pose(); this.active = d > 0 || rolling; return nearBy && this.active;
   }
   once(it, key, f) { if (!it.fx[key]) { it.fx[key] = 1; f(); } }
   events(it, was, near) {
