@@ -1,8 +1,8 @@
 {
- "code": 9,
- "name": "2.4",
- "file": "Mine-2.4.apk",
- "size": 4669145,
- "sha256": "9b2566d90c72f31affd2bab6f8494b1654b96ecca62e4ec2870600e87c83be0f",
- "notes": "A pallet now holds 40 boards, and you can change the size in Debug, Sawmill. A big sign shows when the pallet is full and the mill stops."
+ "code": 10,
+ "name": "2.5",
+ "file": "Mine-2.5.apk",
+ "size": 5764957,
+ "sha256": "968a2e1b234f10522af1845d764b87ee97c4e84c131febe13cda6ef051d4cc3c",
+ "notes": "The game is sideways again, he wears work gloves, and the Pallet full sign is gone. The red light still shows when the pallet is full."
 }
