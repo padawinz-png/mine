@@ -1,24 +1,38 @@
 // One physically based material for everything: 32 texture layers in a texture array.
 // With gloss, layers from 32 up are plain surfaces without a texture: 32 paint, 33 glass, 34 chrome, 35 rubber, 36 lamp, 37 plastic.
+// With leafy, layers from 40 up are painted branches with transparency (tools/foliage.py), which sway in the wind.
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
-export const shared = { tAlb: { value: null }, tNrm: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 } };
+export const shared = { tAlb: { value: null }, tNrm: { value: null }, tFol: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 } };
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load ' + src.slice(0, 40))); i.src = src; });
-export async function loadTextures(renderer, alb, nrm) {
+// the painted branches: 8 tiles of 512 px. Clear pixels get the colour of the leaves, so that no dark edge shows from far away.
+async function loadFoliage(renderer, src) {
+  const im = await load(src), S = im.width / 4, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(S * S * 32);
+  for (let i = 0; i < 8; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.clearRect(0, 0, S, S); g.drawImage(im, (i % 4) * S, (i >> 2) * S, S, S, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data, m = [0, 0, 0]; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) { n++; for (let q = 0; q < 3; q++) m[q] += d[k + q]; } for (let k = 0; k < d.length; k += 4) if (d[k + 3] < 24) for (let q = 0; q < 3; q++) d[k + q] = m[q] / n; data.set(d, i * S * S * 4); }
+  const t = new THREE.DataArrayTexture(data, S, S, 8); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
+export async function loadTextures(renderer, alb, nrm, fol) {
   const mk = async (src, cs) => {
     const im = await load(src), S = im.width / 4, N = 4 * Math.round(im.height / S), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(S * S * 4 * N);
     for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(im, (i % 4) * S, (i >> 2) * S, S, S, 0, 0, S, S); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
     const t = new THREE.DataArrayTexture(data, S, S, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = cs; t.needsUpdate = true; return t;
   };
-  shared.tAlb.value = await mk(alb, THREE.SRGBColorSpace); shared.tNrm.value = await mk(nrm, THREE.NoColorSpace);
+  shared.tAlb.value = await mk(alb, THREE.SRGBColorSpace); shared.tNrm.value = await mk(nrm, THREE.NoColorSpace); shared.tFol.value = await loadFoliage(renderer, fol);
 }
-export function makeMaterial(opt = {}, { wind = false, gloss = false } = {}) {
+const swap = (s, [a, b]) => { if (!s.includes(a)) throw new Error('shader: ' + a); return s.replace(a, b); };
+export function makeMaterial(opt = {}, { wind = false, gloss = false, leafy = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opt });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec2 auv; attribute vec3 adat; varying vec2 vAuv; varying vec3 vDat; uniform float uWind;`).replace('#include <begin_vertex>', `#include <begin_vertex>
-vAuv=auv; vDat=adat;` + (wind ? `
+vAuv=auv; vDat=adat;` + (leafy ? `
+#ifdef USE_INSTANCING
+ vec2 wq=instanceMatrix[3].xz;
+#else
+ vec2 wq=modelMatrix[3].xz;
+#endif
+ if(adat.x>39.5){ float wp=wq.x*.7+wq.y*.5+position.y*.9; transformed.x+=sin(uWind*1.5+wp+position.z)*.045*auv.y; transformed.y+=sin(uWind*2.1+wp*1.7+position.x)*.03*auv.y; }` : '') + (wind ? `
 #ifdef USE_INSTANCING
  float wp=instanceMatrix[3].x*.7+instanceMatrix[3].z*.5; float wh=position.y*position.y;
  transformed.x+=sin(uWind*1.7+wp)*wh*.10; transformed.z+=cos(uWind*1.3+wp*1.3)*wh*.07;
@@ -41,11 +55,24 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>`)
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
  reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.||lay==29.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
+    if (leafy) s.fragmentShader = [
+      ['uniform sampler2DArray tAlb,tNrm;', 'uniform sampler2DArray tAlb,tNrm,tFol;'],
+      [' if(lay==0.||', ` bool fol=lay>39.5; vec2 px=vec2(length(dFdx(vAuv)),length(dFdy(vAuv)))*512.; float ml=max(0.,log2(max(px.x,px.y)+1e-6)); vec4 F=texture(tFol,vec3(vAuv,max(0.,lay-40.)));
+ vec3 gn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fa=F.a*(1.+.28*ml)*smoothstep(.04,.30,abs(dot(gn,normalize(vViewPosition)))); fa=(fa-.45)/max(fwidth(fa),1e-3)+.5; if(fol&&fa<.5) discard;
+ if(fol){ tA=F.rgb; tN=vec3(.5,.5,.72); }\n if(lay==0.||`],
+      ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if(fol) normal=normalize(vNormal);'],      // lit as part of a round crown, whichever side is seen
+      ['#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if(fol){ material.specularColor*=.2; material.specularF90=.08; }'], ['((lay==13.||', '((fol||lay==13.||']].reduce(swap, s.fragmentShader);
     if (gloss) for (const [a, b] of [
       [' diffuseColor.rgb*=tA*vDat.z;', ' if(lay>31.5){ tN=vec3(.5,.5,lay==32.?.30:lay==33.?.06:lay==34.?.10:lay==35.?.85:lay==36.?.12:.55); tA=lay==33.?vec3(3.6,4.2,4.8):vec3(1.); }\n diffuseColor.rgb*=tA*vDat.z;'],
       ['float roughnessFactor=', 'float roughnessFactor=lay>31.5?tN.b:'], ['float metalnessFactor=', 'float metalnessFactor=lay==34.?1.:lay==33.?.55:'],
       ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if(lay==36.) totalEmissiveRadiance+=diffuseColor.rgb*.45;'],
-      ['+=uDay*diffuseColor.rgb*', '+=(lay==34.?.12:1.)*uDay*diffuseColor.rgb*']]) { if (!s.fragmentShader.includes(a)) throw new Error('shader: ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); }
+      ['+=uDay*diffuseColor.rgb*', '+=(lay==34.?.12:1.)*uDay*diffuseColor.rgb*']]) s.fragmentShader = swap(s.fragmentShader, [a, b]);
   };
-  m.customProgramCacheKey = () => 'mine' + wind + gloss; return m;
+  m.customProgramCacheKey = () => 'mine' + wind + gloss + leafy; return m;
+}
+// draws the shadows of painted branches in the shape of their leaves
+export function leafDepth() {
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { s.uniforms.tFol = shared.tFol; s.vertexShader = [['#include <common>', '#include <common>\nattribute vec2 auv; attribute vec3 adat; varying vec2 vAuv; varying float vLay;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvAuv=auv; vLay=adat.x;']].reduce(swap, s.vertexShader); s.fragmentShader = [['#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tFol; varying vec2 vAuv; varying float vLay;'], ['void main() {', 'void main() {\n if(vLay>39.5&&texture(tFol,vec3(vAuv,vLay-40.)).a<.4) discard;']].reduce(swap, s.fragmentShader); };
+  return m;
 }

@@ -52,7 +52,7 @@ public class MainActivity extends Activity {
                 p = p.equals("/") ? "index.html" : p.substring(1);
                 try {
                     InputStream in = getAssets().open(p);
-                    String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream";
+                    String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".jpg") ? "image/jpeg" : p.endsWith(".webp") ? "image/webp" : "application/octet-stream";
                     return new WebResourceResponse(m, m.startsWith("text") ? "utf-8" : null, 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), in);
                 } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.emptyMap(), null); }
             }

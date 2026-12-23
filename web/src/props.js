@@ -1,5 +1,6 @@
 // Everything that is not a tree to chop: the sawmill shed, ground, grass, far forest and sky.
 import { squares } from './squares.js';
+import { backdrop } from './foliage.js';
 import * as THREE from 'three';
 import { L, SHED, EDGE, groundH, groundLayer, inShed, inYard, onPath, onRoad, roadAt, roadZ, ROAD } from './world.js';
 import { fbm, ridge, ss, rng, n3 } from './noise.js';
@@ -73,7 +74,7 @@ export function buildShed(mat, matD) {
 
 function tuftGeo(lay, seed) { const G = new Geo(), R = rng(seed); for (let i = 0; i < 8; i++) { const a = R() * 6.283, h = .5 + R() * .6, b = .12 + R() * .35, x = (R() - .5) * .3, z = (R() - .5) * .3; G.strip([new THREE.Vector3(x, -.05, z), new THREE.Vector3(x + Math.cos(a) * b * .35, h * .6, z + Math.sin(a) * b * .35), new THREE.Vector3(x + Math.cos(a) * b, h, z + Math.sin(a) * b)], .022 + R() * .016, lay, new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), .85 + R() * .5); } for (let i = 0; i < G.n.length; i += 3) { G.n[i] *= .3; G.n[i + 1] = .95; G.n[i + 2] *= .3; } return G.build(); }
 
-export function buildPlants(mat, matGrass, trees) {
+export function buildPlants(mat, matGrass, trees, leafy) {
   const g = new THREE.Group(), R = rng(77), P = V3(), Qn = new THREE.Quaternion(), S = V3(), Y = V3(0, 1, 0), M = new THREE.Matrix4();
   const put = (geo, m_, max, gen, shadow) => { const all = []; for (let t = 0; t < max * 14 && all.length < max; t++) { const q = gen(); if (!q) continue; P.set(q.x, groundH(q.x, q.z) - (q.d || .02), q.z); Qn.setFromAxisAngle(Y, R() * 6.283); S.set(q.s * (.85 + R() * .3), q.s, q.s * (.85 + R() * .3)); all.push({ x: q.x, z: q.z, m: M.compose(P, Qn, S).clone() }); }
     return squares(all, 40).map(l => { const m = new THREE.InstancedMesh(geo, m_, l.length); l.forEach((q, i) => m.setMatrixAt(i, q.m)); m.userData.full = l.length; m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); return m; }); };
@@ -82,9 +83,8 @@ export function buildPlants(mat, matGrass, trees) {
   const rock = new Geo(); rock.add(new THREE.DodecahedronGeometry(1, 0), M4(0, .2, 0, 0, 0, 0, 1, .7, .85), L.ROCK, .5, { R, jit: .35, vary: .25 });
   const grass = [...put(tuftGeo(L.GRASS, 2), matGrass, 2300, gr(5, 30, 1)), ...put(tuftGeo(L.STRAW, 1), matGrass, 700, gr(6, 34, 1)), ...put(tuftGeo(L.GRASS, 5), matGrass, 1500, gr(28, 80, 1)), ...put(fern.build(), matGrass, 800, () => { const q = gr(16, 85, 0)(); return q && groundLayer(q.x, q.z) === L.FOREST ? { ...q, s: .7 + R() * .7 } : null; })];
   put(rock.build(), mat, 90, () => { const q = gr(15, 95, 0)(); return q && !trees.some(t => Math.hypot(t.x - q.x, t.z - q.z) < 1.6) ? { ...q, s: .15 + R() ** 3 * .9, d: .1 } : null; }, true);
-  // distant trees beyond the edge of the walkable forest: cheap cones
-  const G = new Geo(), r2 = rng(3); for (let i = 0; i < 4; i++) { const r = .24 - .045 * i, h = .36 - .03 * i, y = .14 + i * .2, k = 7, tip = V3(0, y + h, 0), c = [...Array(k)].map((_, j) => { const a = (j + r2() * .35) / k * 6.283 + i; return V3(Math.cos(a) * r, y - r2() * .035, Math.sin(a) * r); }); for (let j = 0; j < k; j++) { const t = .85 + r2() * .35; G.tri([c[(j + 1) % k], c[j], tip], L.PINE, [[0, 0], [.5, 0], [.25, .7]], 1, [t * 1.2, t * 1.2, t * .7]); } } G.add(new THREE.CylinderGeometry(.02, .035, .3, 5), M4(0, .08, 0), L.BARK, 2, { grain: 'cyl', R: r2 });
-  put(G.build(), mat, 1300, () => { const a = R() * 6.283, r = EDGE + 3 + 85 * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; return fbm(x / 30, 5, z / 30, 2) < -.16 || onRoad(x, z, 3.5) ? null : { x, z, s: 9 + R() * 6, d: .3 }; });
+  // distant trees beyond the edge of the walkable forest: a few upright pictures each
+  { const G = backdrop(); put(buildGeo(G.p, G.n, G.u, G.d), leafy, 1300, () => { const a = R() * 6.283, r = EDGE + 3 + 85 * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; return fbm(x / 30, 5, z / 30, 2) < -.16 || onRoad(x, z, 3.5) ? null : { x, z, s: 9 + R() * 6, d: .3 }; }); }
   return { group: g, grass };
 }
 
