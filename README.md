@@ -1,6 +1,6 @@
 # Lumberjack
 
-A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece until it falls. A fallen trunk shows cutting lines one log length apart; cut near a line to get a log, and carry it on your shoulder to the log deck or the rack beside it. The steam driven sawmill debarks, squares, saws, trims, planes and stacks it as boards on a pallet. When the pallet is full the mill stops until you wheel it to the truck and sell it. The money pays for a sharper axe and a chainsaw at the workbench.
+A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece until it falls. A fallen trunk shows cutting lines one log length apart; cut near a line to get a log, and carry it on your shoulder to the log deck or the rack beside it. Anything can be sold in the selling bay by the road: put it there, ring the bell, and a lumber truck with a crane comes to pick it up. The money pays for a sharper axe and a chainsaw at the workbench, and for the sawmill, which is bought one machine at a time at the computer in the workshop: debarker, head saw, gang saw, trim saw, planer and board stacker. Every machine makes something new to sell. The computer also has special orders that pay more. There are four kinds of trees: pine, birch, oak and larch.
 
 **Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
@@ -21,7 +21,10 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 
 - `web/src/world.js` the shape of the valley and where the shed and path are
 - `web/src/trees.js` the forest: chopping (voxel distance field, surface nets), falling and splitting
-- `web/src/yard.js` carried logs, log rack, pallets and the truck
+- `web/src/goods.js` what can be sold, prices, machine prices, and special orders
+- `web/src/yard.js` carried goods, storage rack, pallets and the selling bay
+- `web/src/truck.js` the lumber truck and its crane
+- `web/src/office.js` the computer in the workshop
 - `web/src/hands.js` the gloved hands (models made by `tools/glove`)
 - `web/src/saw.js` the chainsaw
 - `web/src/mill.js` the sawmill machines, their animations and the log's way through them

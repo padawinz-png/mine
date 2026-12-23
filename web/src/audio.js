@@ -43,6 +43,8 @@ export function play(k) {
   else if (k === 'cash') { [660, 880, 1320].forEach((f, i) => setTimeout(() => C && ping(f, .3, .22, 'triangle'), i * 80)); }
   else if (k === 'alarm') { [0, 1, 2].forEach(i => setTimeout(() => C && ping(740, .3, .22, 'square'), i * 330)); }
   else if (k === 'truck') { const t = C.currentTime, o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(34, t); o.frequency.linearRampToValueAtTime(74, t + 2.5); o.frequency.linearRampToValueAtTime(60, t + 7); b.type = 'lowpass'; b.frequency.value = 340; v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(.4, t + .5); v.gain.linearRampToValueAtTime(.25, t + 3); v.gain.exponentialRampToValueAtTime(.001, t + 7.5); o.connect(b).connect(v); v.connect(out); o.start(t); o.stop(t + 7.6); }
+  else if (k === 'hydro') { const t = C.currentTime, o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(96, t); o.frequency.linearRampToValueAtTime(128 * r, t + .35); o.frequency.linearRampToValueAtTime(104, t + 1.2); b.type = 'bandpass'; b.frequency.value = 780; b.Q.value = 2; v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(.16, t + .15); v.gain.exponentialRampToValueAtTime(.001, t + 1.3); o.connect(b).connect(v); v.connect(out); o.start(t); o.stop(t + 1.35); burst(2400, .6, .10, 1.0); }
+  else if (k === 'bell') { ping(1320, .4, 1.2); ping(2640, .16, .8); ping(3960, .07, .5); }
   else if (k === 'steam') { burst(3200, .4, .5, 1.1); burst(900, .5, .3, .8); }
   else if (k === 'click') ping(900, .06, .05);
 }

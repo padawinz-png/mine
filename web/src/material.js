@@ -1,4 +1,4 @@
-// One physically based material for everything: 24 texture layers in a texture array.
+// One physically based material for everything: 32 texture layers in a texture array.
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
 export const shared = { tAlb: { value: null }, tNrm: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 } };
@@ -31,7 +31,7 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
  if(lay==10.) tA=mix(tA,vec3(dot(tA,vec3(.33)))*vec3(1.04,1.,.95),.5);
  diffuseColor.rgb*=tA*vDat.z;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(tN.b,lay==10.?.6:.2,1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==10.)?.45*(1.-smoothstep(.55,.75,tN.b)):(lay==19.?.4:0.);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=(lay==10.)?.45*(1.-smoothstep(.55,.75,tN.b)):((lay==19.||lay==30.)?.4:0.);')
       .replace('#include <normal_fragment_maps>', `{
  vec3 mN; mN.xy=(tN.xy*2.-1.)*((lay>9.5&&lay<15.5)||lay==19.?.4:1.); mN.z=sqrt(max(.05,1.-dot(mN.xy,mN.xy)));
  vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition); vec2 s0=dFdx(vAuv),s1=dFdy(vAuv);
@@ -39,7 +39,7 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
  normal=normalize(T*sc*mN.x+B*sc*mN.y+normal*mN.z); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>`)
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
- reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
+ reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.||lay==29.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
   };
   m.customProgramCacheKey = () => 'mine' + wind; return m;
 }

@@ -13,7 +13,7 @@ export function initDebug(g) {
   const sync = () => syncs.forEach(f => f());
 
   tab('Player', p => {
-    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Truck', () => go('truck')], ['Forest', () => go('forest')]]);
+    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Forest', () => go('forest')]]);
     toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
   tab('Chopping', p => {
@@ -27,6 +27,11 @@ export function initDebug(g) {
     btns(p, 'Mill', [['Start or stop', () => g.toggleMill()], ['Load a free log', () => g.loadLog()], ['Clear the line', () => g.mill().clear(), true]]);
     slider(p, 'Machine speed', 'millSpeed', .1, 6, .1, v => v.toFixed(1) + 'x'); toggle(p, 'Keep loading free logs', 'autoLoad');
     btns(p, 'Boards on the pallet', [['Empty', () => g.fillPallet(0)], ['1 short', () => g.fillPallet(S.pallet - 1)], ['Full', () => g.fillPallet(S.pallet)]]); slider(p, 'Boards that fill a pallet', 'pallet', 5, 100, 5, v => v.toFixed(0)); btns(p, 'Logs on the rack', [['+1', () => g.addLogs(1)], ['+10', () => g.addLogs(10)]]);
+  });
+  tab('Selling', p => {
+    btns(p, 'Machines owned', [0, 1, 2, 3, 4, 5, 6].map(n => [String(n), () => g.setOwn(n)]));
+    btns(p, 'Selling bay', [['Fill it', () => g.fillBay()], ['Call the truck', () => { hide(); g.callTruck(); }]]); slider(p, 'Truck and crane speed', 'truckSpeed', .5, 5, .1, v => v.toFixed(1) + 'x');
+    btns(p, 'Orders', [['New orders', () => g.newOffers()], ['Fill my first order', () => g.fillOrder()]]); btns(p, 'Computer', [['Open it', () => { hide(); g.pause(true); g.office().open(); }]]);
   });
   tab('World', p => {
     const hh = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };

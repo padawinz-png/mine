@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { L, SPOT, SHED, EDGE, groundH, groundLayer, inShed, pathX } from './world.js';
-import { Forest } from './trees.js';
+import { L, SPOT, BAY, SHED, EDGE, groundH, groundLayer, inShed, pathX } from './world.js';
+import { Forest, SPECIES } from './trees.js';
 import { makeHands } from './hands.js';
 import { Mill } from './mill.js';
-import { Yard, PALLET, BOARD_PRICE, RACK_MAX } from './yard.js';
+import { Yard, PALLET, RACK_MAX, BUNK_MAX, ARMFUL } from './yard.js';
+import { MACHINES, ALL, KINDS, WOODS, LOG_K, PLANK, ROUGH, nameOf, cap, flat, worth, makeOrder, goodOrder, unpack, pack } from './goods.js';
+import { buildDesk, initOffice } from './office.js';
 import { buildSaw } from './saw.js';
 import { makeMaterial, loadTextures, shared } from './material.js';
 import { buildShed, buildPlants, buildGround, buildSky, buildGeo } from './props.js';
@@ -13,7 +15,7 @@ import { ss } from './noise.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const native = window.Android || null;
-export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, autoLoad: false, pallet: 40 };
+export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, truckSpeed: 1, autoLoad: false, pallet: 40 };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { log('Save failed: ' + e.message); return false; } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 export const logs = []; export function log(m) { logs.push(new Date().toTimeString().slice(0, 8) + '  ' + m); if (logs.length > 200) logs.shift(); }
 window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.lineno || '?'))); window.addEventListener('unhandledrejection', e => log('ERROR ' + (e.reason && e.reason.message || e.reason)));
@@ -21,13 +23,15 @@ window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.linen
 store.del('mine.save'); store.del('mine.settings');      // left over from the mining version
 const S = { ...DEFAULTS, ...(store.get('lumber.settings') || {}) };
 const saved = store.get('lumber.save') || {};
-const inv = { money: 0, felled: 0, hits: 0, axe: 1, sawn: 0, saw: false, tool: 'axe', carry: null, ...(saved.inv || {}) };
+const inv = { money: 0, felled: 0, hits: 0, axe: 1, sawn: 0, saw: false, tool: 'axe', carry: null, own: 0, orders: [], offers: [], ...(saved.inv || {}) };
+// A game saved before the machines were for sale already had the whole mill. true: it keeps every machine. false: it starts without them.
+const KEEP_OLD_MILL = true;
 export const COST = [0, 60, 150, 300], SAW_PRICE = 400;       // money for axe level 2, 3, 4 and for the chainsaw
 const START = [.6, 0, 5.2, .06, .02];
 const P = { x: START[0], y: 0, z: START[2], vx: 0, vy: 0, vz: 0, yaw: START[3], pitch: START[4], ground: false, bob: 0, step: 0 };
 if (saved.v >= 2 && Array.isArray(saved.pos) && saved.pos.length === 5 && saved.pos.every(Number.isFinite)) [P.x, P.y, P.z, P.yaw, P.pitch] = saved.pos;
 
-let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matTool, shed, mill, yard, hands, saw, shoulder, plants, pm, envRT, marks, boxes;
+let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matTool, shed, mill, yard, hands, saw, shoulder, plants, office, pm, envRT, marks, boxes;
 let ready = false, paused = false, time = 0, shadowDirty = true, lastShadow = new THREE.Vector3(1e9), sunVis = 1, dynScale = 1;
 const input = { mx: 0, my: 0, mine: false, jump: false, up: false, down: false, keys: {} };
 
@@ -43,10 +47,10 @@ async function init() {
   setLoad(.02, 'Loading textures'); await tick(); await loadTextures(renderer, window.ASSETS.albedo, window.ASSETS.normal);
   mat = makeMaterial(); matGrass = makeMaterial({ side: THREE.DoubleSide }, { wind: true }); matDS = makeMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); matTool = makeMaterial({ fog: false, envMapIntensity: 1 });
   let t0 = performance.now(); setLoad(.35, 'Shaping the valley'); await tick(); scene.add(buildGround(mat));
-  setLoad(.55, 'Growing the forest'); await tick(); forest = new Forest(scene, matDS, { leaves, thud, settled() { shadowDirty = true; }, cut: cutDone, scrap(c, sp) { chips([c.x, c.y, c.z], [0, .4, 0], L.WOOD, 14, .8); chips([c.x, c.y, c.z], [0, .4, 0], sp ? L.BIRCH : L.BARK, 8, .8); shadowDirty = true; saveSoon(); } });
+  setLoad(.55, 'Growing the forest'); await tick(); forest = new Forest(scene, matDS, { leaves, thud, settled() { shadowDirty = true; }, cut: cutDone, scrap(c, sp) { chips([c.x, c.y, c.z], [0, .4, 0], SPECIES[sp].wood, 14, .8); chips([c.x, c.y, c.z], [0, .4, 0], SPECIES[sp].bark, 8, .8); shadowDirty = true; saveSoon(); } });
   try { if (saved.v >= 2) forest.load(saved.trees, saved.v); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
-  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); shed.colliders.push(...mill.colliders); scene.add(mill.group); setupYard(); plants = buildPlants(mat, matGrass, forest.trees); scene.add(plants.group);
-  log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.trees.length + ' trees');
+  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); mill.solids = shed.colliders; scene.add(mill.group, buildDesk(mat, shed.colliders)); setupYard(); plants = buildPlants(mat, matGrass, forest.trees); scene.add(plants.group);
+  log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.left() + ' trees left');
   sky = buildSky(); scene.add(sky);
   sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
   hemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); scene.add(hemi); lamp = new THREE.SpotLight(0xffe2b8, 0, 28, 1.0, .85, .65); scene.add(lamp, lamp.target); lantern = new THREE.PointLight(0xffa24a, 0, 11, 1.6); scene.add(lantern);
@@ -55,6 +59,7 @@ async function init() {
   addEventListener('resize', resize); resize(); setupInput(); hud();
   window.__game = { S, P, inv, forest, mill, yard, scene, cam, vmCam, renderer, input, THREE, hit, step, render, api, shed, tool: () => tool, setTool(t) { swingT = t; struck = false; }, stats };
   setLoad(.97, 'Sharpening the axe'); await tick(); renderer.compile(scene, cam); step(1 / 60); render();
+  office = initOffice({ inv, own: () => mill.own, have: o => yard.forOrder(o).length, buy: buyMachine, accept: takeOrder, cancel(i) { inv.orders.splice(i, 1); play('click'); hud(); save(); }, refresh() { inv.offers = []; stockOffers(); nextOffers = Date.now() + 90000; play('click'); save(); }, wait: () => Math.max(0, Math.ceil((nextOffers - Date.now()) / 1000)), make: () => mill.last, setMake, closed() { paused = false; play('click'); } });
   initDebug(api); ready = true; $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 700); log('Ready. Version ' + api.version());
   requestAnimationFrame(loop);
 }
@@ -73,15 +78,15 @@ function buildHands() {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), H = makeHands(matTool); hands = H;
   tool.add(H.mesh('grip', V(.95193, .28256, -.11828), V(0, -.38614, -.92244), V(-.30631, .87810, -.36758), V(-.04, .095, -.10)));
   saw = buildSaw(matTool, o => makeMaterial({ fog: false, side: THREE.DoubleSide, ...o }), H); vm.add(saw.group);
-  shoulder = new THREE.Group(); shoulder.logs = mill.S.bark.map(g => { const m = new THREE.Mesh(g, matTool); m.rotation.y = Math.PI / 2; m.scale.setScalar(.62); m.frustumCulled = false; shoulder.add(m); return m; });
+  shoulder = new THREE.Group(); shoulder.items = [...Array(ARMFUL)].map(() => { const m = new THREE.Mesh(mill.S.bark, matTool); m.rotation.y = Math.PI / 2; m.scale.setScalar(.62); m.frustumCulled = false; shoulder.add(m); return m; });
   const x = V(-.97, -.22, 0).normalize(), z = V(0, 0, -1); shoulder.add(H.mesh('open', x, z.clone().cross(x), z, V(0, 0, -.38))); vm.add(shoulder);
 }
 const busy = () => inv.carry !== null || !!(yard && yard.push);
 function animHeld(dt) {          // decides what is in the player's hands and moves it
   const b = P.bob, usesSaw = inv.saw && inv.tool === 'saw', free = !busy(); tool.visible = free && !usesSaw; saw.group.visible = free && usesSaw; shoulder.visible = inv.carry !== null;
-  if (!free) { queued = false; swingT = -1; if (input.mine && !told) { told = true; float(inv.carry !== null ? 'Put the log down first' : 'Put the pallet down first', 'wood'); } if (!input.mine) told = false; }
+  if (!free) { queued = false; swingT = -1; if (input.mine && !told) { told = true; float(inv.carry !== null ? 'Put down what you carry first' : 'Put the pallet down first', 'wood'); } if (!input.mine) told = false; }
   if (tool.visible) animTool(dt);
-  if (shoulder.visible) { shoulder.logs.forEach((m, i) => m.visible = i === inv.carry); lift = Math.min(1, lift + dt * 2.6); const k = 1 - lift * lift * (3 - 2 * lift); shoulder.position.set(.44 + Math.sin(b * .5) * .012, .10 - k * .75 - Math.abs(Math.cos(b * .5)) * .018 + Math.sin(time * 1.3) * .004, -.42); shoulder.rotation.set(.07 - k * .5, .10, Math.sin(b * .5) * .015); } else lift = 0;
+  if (shoulder.visible) { { const c = inv.carry, f = flat(c.k); shoulder.items.forEach((m, i) => { if (!(m.visible = i < c.sp.length)) return; const g = mill.geo(c.k, c.sp[i]); if (m.geometry !== g) m.geometry = g; m.position.set(f ? .03 * (i % 2) : 0, f ? .02 + i * .034 : c.k === 0 ? 0 : -.012, f ? -.05 * (i % 3) : 0); }); } lift = Math.min(1, lift + dt * 2.6); const k = 1 - lift * lift * (3 - 2 * lift); shoulder.position.set(.44 + Math.sin(b * .5) * .012, .10 - k * .75 - Math.abs(Math.cos(b * .5)) * .018 + Math.sin(time * 1.3) * .004, -.42); shoulder.rotation.set(.07 - k * .5, .10, Math.sin(b * .5) * .015); } else lift = 0;
   const on = saw.group.visible && (input.mine || S.autoMine); let cutting = 0;
   rev += ((on ? 1 : 0) - rev) * Math.min(1, dt * 7);
   if (on) { sawT -= dt * S.swing; while (sawT <= 0) { sawT += .1; const r = hit(true); if (r) bite = .22; } } else sawT = 0; bite = Math.max(0, bite - dt); if (bite > 0) cutting = 1; push_ += (cutting - push_) * Math.min(1, dt * 9);
@@ -122,10 +127,10 @@ function hit(chain) {
   if (h.kind !== 'tree') { if (!chain) play(h.kind); chips(h.p, back, L.TIMBER, chain ? 1 : 4, .6); return true; }
   const sp = h.tree.tree.sp, r = forest.chop(h.tree, chain ? .085 * S.power / DEFAULTS.power : chipSize(), P, S.oneHit, chain);
   if (r.leaf) { play('leaf'); if (r.leaf === 1) leaves(new THREE.Vector3(...h.p), .4, sp, 10); return true; }
-  if (chain) { chips(h.p, [back[0], -.2, back[2]], L.WOOD, 5, .8); if (Math.random() < .3) dust(h.p, back, 1, .6); } else { play('chop'); chips(h.p, back, L.WOOD, 11, 1); chips(h.p, back, sp ? L.BIRCH : L.BARK, 5, 1); dust(h.p, back, 2, .7); } shadowDirty = true; saveSoon();
+  if (chain) { chips(h.p, [back[0], -.2, back[2]], SPECIES[sp].wood, 5, .8); if (Math.random() < .3) dust(h.p, back, 1, .6); } else { play('chop'); chips(h.p, back, SPECIES[sp].wood, 11, 1); chips(h.p, back, SPECIES[sp].bark, 5, 1); dust(h.p, back, 2, .7); } shadowDirty = true; saveSoon();
   if (r.broke === 'fall') { inv.felled++; play('crack'); setTimeout(() => play('creak'), 250); float('Timber!', 'big'); } else if (r.broke === 'log') play('split'); return true;
 }
-function leaves(c, r, sp, n = 26) { const l = sp ? L.LEAVES : L.PINE; for (let i = 0; i < n; i++) chips([c.x + rnd(r * .7), c.y + rnd(r * .5), c.z + rnd(r * .7)], [0, .3, 0], l, 1, .8); }
+function leaves(c, r, sp, n = 26) { const l = SPECIES[sp].leaf; for (let i = 0; i < n; i++) chips([c.x + rnd(r * .7), c.y + rnd(r * .5), c.z + rnd(r * .7)], [0, .3, 0], l, 1, .8); }
 function thud(c, t, b) { play('thud'); const d = Math.hypot(c.x - P.x, c.z - P.z); shake.t = Math.max(shake.t, 4.5 * Math.max(.15, 1 - d / 30)); for (let y = 1; y < t.H; y += 1.1) { const p = new THREE.Vector3(0, y, 0).applyMatrix4(b.g.matrixWorld); dust([p.x, groundH(p.x, p.z) + .1, p.z], [rnd(1), .3, rnd(1)], 3, 2.2); } if (S.vibrate && native) try { native.vibrate(90); } catch { } shadowDirty = true; saveSoon(); }
 function cutDone(good, short) { if (good) { float(good > 1 ? good + ' logs cut' : 'Log cut', 'big'); play('pick'); } else if (short) float('Too short to count (' + short.toFixed(1) + ' m)', 'wood'); }
 function buy(price, f) { if (inv.money < price) { float('You need $' + price, 'wood'); play('click'); return; } inv.money -= price; f(); hud(); save(); }
@@ -134,36 +139,71 @@ const buySaw = () => { if (!inv.saw) buy(SAW_PRICE, () => { inv.saw = true; inv.
 const swapTool = () => { inv.tool = inv.tool === 'saw' ? 'axe' : 'saw'; swingT = -1; play('click'); hud(); saveSoon(); };
 
 // ---------- the sawmill
-const far = (x = P.x) => 1 / (1 + Math.hypot(Math.max(0, Math.abs(P.x - x) - 1), P.z + 6.7) * .16), millEvents = { chips, dust, dirty() { shadowDirty = true; }, play(k) { if (!ready || Math.hypot(P.x, P.z) < 35) play(k); }, smoke(p) { puffs.push({ x: p.x, y: p.y, z: p.z, vx: .35 + rnd(.15), vy: 1.0 + Math.random() * .3, vz: rnd(.2), s: .5, t: 0, l: 3.4, g: 1.1 }); while (puffs.length > 90) puffs.shift(); }, board() { inv.sawn++; if (mill.full) { play('alarm'); float('The pallet is full. Move it to go on.', 'wood'); } hud(); saveSoon(); shadowDirty = true; } };
-const loadLog = (sp = Math.random() < .3 ? 1 : 0) => { if (mill.queued() < 4 && !mill.topClear()) { float('Let the log roll down first', 'wood'); return false; } if (!mill.load(sp)) { float('The log deck is full', 'wood'); play('click'); return false; } if (!mill.on) float('Start the mill at the lever', 'wood'); hud(); saveSoon(); return true; };
+const far = (x = P.x) => 1 / (1 + Math.hypot(Math.max(0, Math.abs(P.x - x) - 1), P.z + 6.7) * .16), millEvents = { chips, dust, dirty() { shadowDirty = true; }, play(k) { if (!ready || Math.hypot(P.x, P.z) < 35) play(k); }, smoke(p) { puffs.push({ x: p.x, y: p.y, z: p.z, vx: .35 + rnd(.15), vy: 1.0 + Math.random() * .3, vz: rnd(.2), s: .5, t: 0, l: 3.4, g: 1.1 }); while (puffs.length > 90) puffs.shift(); }, blocked() { play('alarm'); float('No room beside the machine. Take the goods away.', 'wood'); }, made(k) { if (flat(k)) inv.sawn += 5; hud(); saveSoon(); shadowDirty = true; }, board() { inv.sawn++; if (mill.full) { play('alarm'); float('The pallet is full. Move it to go on.', 'wood'); } hud(); saveSoon(); shadowDirty = true; } };
+const anyWood = () => [0, 0, 1, 1, 2, 3][Math.floor(Math.random() * 6)];
+const loadLog = (sp = anyWood()) => { if (!mill.own) { float('Buy the debarker at the computer first', 'wood'); return false; } if (mill.queued() < 4 && !mill.topClear()) { float('Let the log roll down first', 'wood'); return false; } if (!mill.load(sp)) { float('The log deck is full', 'wood'); play('click'); return false; } if (!mill.on) float('Start the mill at the lever', 'wood'); hud(); saveSoon(); return true; };
 function setupYard() {
-  yard = new Yard(mat, mill.green, mill.red, mill.S.bark, mill.S.smooth, shed.colliders, { play, home() { shadowDirty = true; hud(); } }); mill.yard = yard; scene.add(yard.group); let old = 0;
+  yard = new Yard(mat, mill.green, mill.red, mill, shed.colliders, { play: millEvents.play, arrived() { shadowDirty = true; hud(); }, gone() { shadowDirty = true; hud(); }, paid }); mill.yard = yard; scene.add(yard.group); let old = 0;
+  if (saved.inv && !(saved.v >= 5)) inv.own = KEEP_OLD_MILL ? ALL : 0; inv.own = clamp(Math.round(inv.own) || 0, 0, ALL); inv.orders = (Array.isArray(inv.orders) ? inv.orders : []).filter(goodOrder); inv.offers = (Array.isArray(inv.offers) ? inv.offers : []).filter(goodOrder);
   try {
-    if (saved.v >= 3) { yard.load(saved.yard); if (saved.pal !== undefined) mill.setPallet(yard.pallet(saved.pal)); }
-    else { const i = saved.inv || {}, b = (saved.mill && saved.mill.boards) || 0; old = Math.min(PALLET.size - 1, b); inv.money = Math.max(0, b - old) * BOARD_PRICE; for (let k = 0; k < Math.min(RACK_MAX, Math.floor((i.wood || 0) / 3)); k++) yard.store(k % 3 === 2 ? 1 : 0); }      // wood and boards from before logs and money existed
-    if (!mill.pal) mill.setPallet(yard.pallet(old)); mill.restore(saved.mill);
-  } catch (e) { log('ERROR Saved sawmill could not be read: ' + e.message); if (!mill.pal) mill.setPallet(yard.pallet(0)); }
-  delete inv.wood; if (inv.carry !== 0 && inv.carry !== 1) inv.carry = null;
+    if (saved.v >= 3) { yard.load(saved.yard, saved.v); old = saved.pal; }
+    else { const i = saved.inv || {}, b = (saved.mill && saved.mill.boards) || 0; old = Math.min(PALLET.size - 1, b); inv.money = Math.max(0, b - old) * 6; for (let k = 0; k < Math.min(RACK_MAX, Math.floor((i.wood || 0) / 3)); k++) yard.store([LOG_K, k % 3 === 2 ? 1 : 0]); }      // wood and boards from before logs and money existed
+    if (inv.own >= ALL) mill.setPallet(yard.pallet(unpack(old))); mill.setOwn(inv.own); mill.restore(saved.mill);
+  } catch (e) { log('ERROR Saved sawmill could not be read: ' + e.message); mill.setOwn(inv.own); }
+  delete inv.wood; const c = inv.carry; if (c === 0 || c === 1) inv.carry = { k: LOG_K, sp: [c] }; else if (!c || !KINDS[c.k] || !Array.isArray(c.sp) || !c.sp.length || !c.sp.every(s => WOODS[s])) inv.carry = null; stockOffers();
 }
+// ---------- buying machines, and orders
+let nextOffers = 0;
+function stockOffers() { while (inv.offers.length < 4) inv.offers.push(makeOrder(inv.own, [...inv.offers, ...inv.orders])); }
+function setOwn(n) { inv.own = n; mill.setOwn(n); if (n) mill.pose(); shadowDirty = true; hud(); save(); }
+function buyMachine(i) { const m = MACHINES[i]; if (i !== mill.own) return; buy(m.price, () => { setOwn(i + 1); inv.offers = []; stockOffers(); play('cash'); }); }
+function setMake(k) { mill.make = k; play('click'); hud(); saveSoon(); }
+function takeOrder(i) { if (inv.orders.length >= 3) return; inv.orders.push(...inv.offers.splice(i, 1)); stockOffers(); play('pick'); hud(); save(); }
+function callTruck(pieces, order) { if (!yard.roadClear()) { float('Move the pallet off the road first', 'wood'); play('click'); return; } play('bell'); yard.sell(pieces, order, P); float('The truck is on its way', 'big'); shadowDirty = true; hud(); save(); }
+function paid(v) { inv.money += v.pay; if (v.order) { const i = inv.orders.findIndex(o => o.id === v.order.id); if (i >= 0) inv.orders.splice(i, 1); } millEvents.play('cash'); float('+$' + v.pay, 'big'); hud(); save(); }
 function toggleMill() { mill.setOn(!mill.on); hud(); saveSoon(); }
-const lifted = sp => { inv.carry = sp; lift = 0; play('wood'); shadowDirty = true; hud(); saveSoon(); }, emptied = () => { inv.carry = null; play('thunk'); shadowDirty = true; hud(); saveSoon(); };
+const single = c => [c.k, c.sp[0]], what = c => cap(nameOf(c.k, c.sp.every(s => s === c.sp[0]) ? c.sp[0] : -1, c.sp.length)), lifted = c => { inv.carry = c; lift = 0; play('wood'); shadowDirty = true; hud(); saveSoon(); }, emptied = () => { inv.carry = null; play('thunk'); shadowDirty = true; hud(); saveSoon(); };
 function dropLog() { const x = P.x - Math.sin(P.yaw) * 1.1, z = P.z - Math.cos(P.yaw) * 1.1; yard.drop(inv.carry, x, z, P.yaw); emptied(); }
-function grabPallet(p) { if (p === mill.pal) { mill.newPallet(yard.pallet(0)); } yard.grab(p, P); play('wood'); hud(); saveSoon(); }
+function grabPallet(p) { if (p === mill.pal) { mill.newPallet(yard.pallet()); } yard.grab(p, P); play('wood'); hud(); saveSoon(); }
 // what the action button does right now: [name, text, price or detail, allowed, action, second action]
 function actions() {
   const d = (a, r) => { const q = Math.hypot(P.x - a.x, P.z - a.z); return q < r ? q * (1.35 + (Math.sin(P.yaw) * (a.x - P.x) + Math.cos(P.yaw) * (a.z - P.z)) / (q || 1)) : 1e9; };       // near things win, and things in front win over things behind
+  let best = 1e8, r = null; const c = (a, rad, f) => { const q = d(a, rad); if (q < best) { const v = f(); if (v) { best = q; r = v; } } }, no = t => [t, '', false, () => play('click')];
   if (inv.carry !== null) {
-    const a = d(SPOT.deck, 2.7), b = d(SPOT.rack, 2.6); if (a < 1e8 && a <= b) return mill.queued() < 4 ? ['Put the log on the log deck', '', true, () => { if (loadLog(inv.carry)) emptied(); }] : ['The log deck is full', '', false, () => play('click')];
-    if (b < 1e8) return yard.rack.length < RACK_MAX ? ['Put the log on the rack', yard.rack.length + '/' + RACK_MAX, true, () => { yard.store(inv.carry); emptied(); }] : ['The rack is full', '', false, () => play('click')]; return ['Put the log down', '', true, dropLog];
+    const C = inv.carry, one = C.sp.length === 1, it = one ? 'the ' + KINDS[C.k][0] : 'the planks', down = ['Put ' + it + ' down', '', true, dropLog];
+    if (flat(C.k)) {
+      const onto = (p, name) => () => p.n + C.sp.length > PALLET.max ? no('The pallet is full') : ['Put ' + it + ' ' + name, p.n + '/' + PALLET.max, true, () => { yard.add(p, ...C.sp.map(s => [C.k, s])); emptied(); }, more(p.list, () => { p.list.pop(); yard.fill(p); }) || down];
+      // take more planks of the same finish until the arms are full
+      const more = (l, f) => { const q = l[l.length - 1]; return q && q[0] === C.k && C.sp.length < ARMFUL ? ['Take one more', C.sp.length + '/' + ARMFUL, true, () => { C.sp.push(q[1]); f(); play('plank'); hud(); saveSoon(); }] : null; };
+      c(BAY.pal, 2.9, () => yard.locked ? no('Wait for the crane') : onto(yard.bpal, 'in the selling bay')());
+      for (const p of [...yard.pallets, ...(mill.pal ? [mill.pal] : [])]) if (p !== mill.pal || p.n) c(p.g.position, 2.4, p === mill.pal ? () => { const m = more(p.list, () => { p.list.pop(); yard.fill(p); }); return m && [...m, down]; } : onto(p, 'on the pallet'));
+      for (const o of mill.outs) if (!o.logs && o.list.length) c(o, 2.4, () => { const m = more(o.list, () => mill.take(o)); return m && [...m, down]; });
+    } else {
+      if (C.k === LOG_K) c(SPOT.deck, 2.7, () => !mill.own ? no('Buy the debarker at the computer first') : mill.queued() < 4 ? ['Put the log on the log deck', '', true, () => { if (loadLog(C.sp[0])) emptied(); }, down] : no('The log deck is full'));
+      c(SPOT.rack, 2.6, () => yard.rack.length < RACK_MAX ? ['Put ' + it + ' on the rack', yard.rack.length + '/' + RACK_MAX, true, () => { yard.store(single(C)); emptied(); }, down] : no('The rack is full'));
+      c(BAY.bunk, 2.9, () => yard.locked ? no('Wait for the crane') : yard.bunk.length < BUNK_MAX ? ['Put ' + it + ' in the selling bay', yard.bunk.length + '/' + BUNK_MAX, true, () => { yard.bunk.push(single(C)); yard.drawBunk(); emptied(); }, down] : no('The selling bay is full'));
+    }
+    return r || down;
   }
-  if (yard.push) return yard.nearTruck() ? ['Sell the pallet', '$' + yard.push.n * BOARD_PRICE, true, () => { const n = yard.sell(); inv.money += n; play('cash'); float('+$' + n, 'big'); hud(); save(); }] : ['Put the pallet down', '', true, () => { yard.release(); play('thunk'); hud(); saveSoon(); }];
-  let best = 1e8, r = null; const c = (a, rad, f) => { const q = d(a, rad); if (q < best) { best = q; r = f; } };
-  for (const o of yard.loose) c(o, 2.3, () => ['Pick up the log', '', true, () => lifted(yard.take(o))]); if (forest.active.length) for (const o of logsNow) if (o.b.t.bodies && o.b.t.bodies.includes(o.b)) c(o.p, 2.3, () => ['Pick up the log', '', true, () => { forest.remove(o.b); logsNow = forest.logs(); lifted(o.sp); }]);
-  for (const p of [...yard.pallets, ...(mill.pal && mill.pal.n ? [mill.pal] : [])]) c(p.g.position, 3.1, () => ['Move the pallet', p.n + '/' + PALLET.size + ' boards', true, () => grabPallet(p)]);
-  if (yard.rack.length) c(SPOT.rack, 2.4, () => ['Take a log from the rack', '', true, () => lifted(yard.unstore())]);
-  c(SPOT.lever, 2.2, () => [mill.on ? 'Stop the sawmill' : 'Start the sawmill', '', true, toggleMill]);
+  if (yard.push) return !yard.nearBay() ? ['Put the pallet down', '', true, () => { yard.release(); play('thunk'); hud(); saveSoon(); }] : yard.locked ? no('Wait for the crane') : yard.push.n + yard.bpal.n > PALLET.max ? no('The bay already has ' + yard.bpal.n + ' planks') : ['Put the pallet in the selling bay', '$' + worth(yard.push.list), true, () => { yard.deliver(); play('thunk'); hud(); save(); }];
+  for (const o of yard.loose) c(o, 2.3, () => ['Pick up ' + (o.c.sp.length > 1 ? 'the planks' : 'the ' + KINDS[o.c.k][0]), WOODS[o.c.sp[0]], true, () => lifted(yard.take(o))]); if (forest.active.length) for (const o of logsNow) if (o.b.t.bodies && o.b.t.bodies.includes(o.b)) c(o.p, 2.3, () => ['Pick up the log', WOODS[o.sp], true, () => { forest.remove(o.b); logsNow = forest.logs(); lifted({ k: LOG_K, sp: [o.sp] }); }]);
+  const plank = (l, f) => { const q = l[l.length - 1]; return ['Take a plank', WOODS[q[1]], true, () => { f(); lifted({ k: q[0], sp: [q[1]] }); }]; };
+  for (const p of [...yard.pallets, ...(mill.pal && mill.pal.n ? [mill.pal] : [])]) c(p.g.position, 3.1, () => { const m = ['Move the pallet', p.n + (p === mill.pal ? '/' + PALLET.size : '') + ' planks', true, () => grabPallet(p)]; return p.n ? [...m, plank(p.list, () => { p.list.pop(); yard.fill(p); })] : m; });
+  for (const o of mill.outs) if (o.list.length) c(o, 2.5, () => { const q = o.logs ? o.list[0] : o.list[o.list.length - 1]; return o.logs ? ['Take the ' + KINDS[q[0]][0], WOODS[q[1]], true, () => { const [k, sp] = mill.take(o); lifted({ k, sp: [sp] }); }] : plank(o.list, () => mill.take(o)); });
+  if (yard.rack.length) c(SPOT.rack, 2.4, () => { const [k, sp] = yard.rack[yard.rack.length - 1]; return ['Take a ' + KINDS[k][0] + ' from the rack', WOODS[sp], true, () => { yard.unstore(); lifted({ k, sp: [sp] }); }]; });
+  if (yard.bunk.length && !yard.locked) c(BAY.bunk, 2.4, () => { const [k, sp] = yard.bunk[yard.bunk.length - 1]; return ['Take a ' + KINDS[k][0] + ' back', WOODS[sp], true, () => { yard.bunk.pop(); yard.drawBunk(); lifted({ k, sp: [sp] }); }]; });
+  if (yard.bpal.n && !yard.locked) c(BAY.pal, 2.4, () => { const [n, w, y, f] = plank(yard.bpal.list, () => { yard.bpal.list.pop(); yard.fill(yard.bpal); }); return [n + ' back', w, y, f]; });
+  c(SPOT.call, 2.2, bell);
+  c(SPOT.pc, 1.9, () => ['Use the computer', '', true, () => { office.open(); paused = true; input.mine = false; play('click'); }]);
+  c(SPOT.lever, 2.2, () => !mill.own ? no('Buy the debarker at the computer first') : [mill.on ? 'Stop the sawmill' : 'Start the sawmill', '', true, toggleMill, mill.own > 1 ? ['Making ' + KINDS[mill.last][1], 'Change', true, () => setMake(mill.last % Math.min(5, mill.own) + 1)] : null]);
   c(shed.bench, 2.7, () => { const k = COST[inv.axe]; return [k ? 'Sharpen axe to level ' + (inv.axe + 1) : 'Axe is as sharp as it gets', k ? '$' + k : '', !!k && inv.money >= k, sharpen, inv.saw ? null : ['Buy chainsaw', '$' + SAW_PRICE, inv.money >= SAW_PRICE, buySaw]]; });
-  return r && r();
+  return r;
+}
+// at the bell: send a finished order, or sell what no order needs
+function bell() {
+  if (yard.truck.busy) return ['The truck is here', '', false, () => play('click')]; const g = yard.goods(); if (!g.length) return ['Put goods in the bay to sell them', '', false, () => play('click')];
+  const o = inv.orders.find(o => yard.forOrder(o).length >= o.n), rest = yard.spare(inv.orders), all = rest.length ? rest : g, sell = ['Sell ' + (rest.length && rest.length < g.length ? 'the rest' : 'everything') + ' (' + all.length + ')', '$' + worth(all.map(q => q.q)), true, () => callTruck(all)];
+  return o ? ['Send the order: ' + nameOf(o.k, o.sp, o.n), '$' + o.pay, true, () => callTruck(yard.forOrder(o), o), sell] : rest.length || !inv.orders.length ? sell : ['Order not complete yet', '', false, () => play('click'), sell];
 }
 let act = null, actKey = '', logsNow = [], scanT = 0; const useNow = () => { if (act) act[3](); }, useTwo = () => { if (act && act[4]) act[4][3](); };
 function scan(dt) {        // a few times a second: refresh the action button and colour the cutting line you aim at
@@ -174,17 +214,17 @@ function scan(dt) {        // a few times a second: refresh the action button an
 // ---------- debris
 const pools = {}, bits = []; let puff, puffs = [];
 function buildParticles() {
-  for (const l of [L.WOOD, L.BARK, L.BIRCH, L.TIMBER, L.GRAVEL, L.PINE, L.LEAVES]) { let g = new THREE.IcosahedronGeometry(1, 0); const q = g.attributes.position, j = {}; for (let i = 0; i < q.count; i++) { const k = [q.getX(i), q.getY(i), q.getZ(i)].map(v => v.toFixed(2)).join(); j[k] = j[k] || .65 + Math.random() * .7; q.setXYZ(i, q.getX(i) * j[k] * 1.2, q.getY(i) * j[k] * .8, q.getZ(i) * j[k]); } g.computeVertexNormals(); const n = q.count, u = new Float32Array(n * 2), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) { u[i * 2] = q.getX(i) * .25; u[i * 2 + 1] = (q.getY(i) + q.getZ(i)) * .25; d.set([l, 1, 1.05], i * 3); } const m = new THREE.InstancedMesh(buildGeo(q.array, g.attributes.normal.array, u, d), mat, 150); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; scene.add(m); pools[l] = m; }
+  for (const l of [L.WOOD, L.BARK, L.BIRCH, L.TIMBER, L.GRAVEL, L.PINE, L.LEAVES, L.OBARK, L.LBARK, L.OWOOD, L.LWOOD, L.OLEAF, L.LNEEDLE]) { let g = new THREE.IcosahedronGeometry(1, 0); const q = g.attributes.position, j = {}; for (let i = 0; i < q.count; i++) { const k = [q.getX(i), q.getY(i), q.getZ(i)].map(v => v.toFixed(2)).join(); j[k] = j[k] || .65 + Math.random() * .7; q.setXYZ(i, q.getX(i) * j[k] * 1.2, q.getY(i) * j[k] * .8, q.getZ(i) * j[k]); } g.computeVertexNormals(); const n = q.count, u = new Float32Array(n * 2), d = new Float32Array(n * 3); for (let i = 0; i < n; i++) { u[i * 2] = q.getX(i) * .25; u[i * 2 + 1] = (q.getY(i) + q.getZ(i)) * .25; d.set([l, 1, 1.05], i * 3); } const m = new THREE.InstancedMesh(buildGeo(q.array, g.attributes.normal.array, u, d), mat, 150); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; scene.add(m); pools[l] = m; }
   const n = 90, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('a', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
   puff = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { col: { value: new THREE.Color() }, H: { value: 500 } }, vertexShader: 'attribute vec2 a; varying float o; uniform float H; void main(){ o=a.y; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(400.,a.x*H/max(.2,-p.z)); }', fragmentShader: 'varying float o; uniform vec3 col; void main(){ float d=length(gl_PointCoord-.5)*2.; float k=smoothstep(1.,.0,d); if(o*k<.004) discard; gl_FragColor=vec4(col,o*k*k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); puff.frustumCulled = false; scene.add(puff);
 }
 const rnd = a => (Math.random() - .5) * 2 * a;
-function chips(p, n, l, c, f) { for (let i = 0; i < c; i++) bits.push({ l, x: p[0] + n[0] * .12 + rnd(.1), y: p[1] + n[1] * .12 + rnd(.1), z: p[2] + n[2] * .12 + rnd(.1), lf: l === L.PINE || l === L.LEAVES, vx: n[0] * 2.2 * f * Math.random() + rnd(1.5) * f, vy: n[1] * 1.5 + 1 + Math.random() * 1.8 * f, vz: n[2] * 2.2 * f * Math.random() + rnd(1.5) * f, s: .014 + Math.random() ** 2 * .055, r: Math.random() * 6, w: rnd(12), t: 1.6 + Math.random() * 2.2 }); while (bits.length > 420) bits.shift(); }
+function chips(p, n, l, c, f) { for (let i = 0; i < c; i++) bits.push({ l, x: p[0] + n[0] * .12 + rnd(.1), y: p[1] + n[1] * .12 + rnd(.1), z: p[2] + n[2] * .12 + rnd(.1), lf: l === L.PINE || l === L.LEAVES || l === L.OLEAF || l === L.LNEEDLE, vx: n[0] * 2.2 * f * Math.random() + rnd(1.5) * f, vy: n[1] * 1.5 + 1 + Math.random() * 1.8 * f, vz: n[2] * 2.2 * f * Math.random() + rnd(1.5) * f, s: .014 + Math.random() ** 2 * .055, r: Math.random() * 6, w: rnd(12), t: 1.6 + Math.random() * 2.2 }); while (bits.length > 420) bits.shift(); }
 function dust(p, n, c, f = 1) { for (let i = 0; i < c; i++) puffs.push({ x: p[0] + n[0] * .15 + rnd(.12 * f), y: p[1] + n[1] * .15 + rnd(.12 * f), z: p[2] + n[2] * .15 + rnd(.12 * f), vx: n[0] * .5 * f + rnd(.3 * f), vy: .15 + Math.random() * .3, vz: n[2] * .5 * f + rnd(.3 * f), s: (.22 + Math.random() * .25) * f, t: 0, l: .8 + Math.random() * .9 }); while (puffs.length > 90) puffs.shift(); }
 const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vector3(), sv = new THREE.Vector3(), ax = new THREE.Vector3(.5, .7, .5).normalize();
 function animBits(dt) {
   const c = {}; for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t -= dt; if (b.t <= 0) { bits.splice(i, 1); continue; } if (b.lf) { b.vy = Math.max(-1.3, b.vy - 4 * dt); b.vx += Math.sin(time * 3 + b.w) * dt * 1.5; } else b.vy -= 9.8 * dt; const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt; if (ny - b.s * .5 < groundH(nx, nz)) { b.vx *= .45; b.vz *= .45; b.vy = Math.abs(b.vy) > .8 ? -b.vy * .3 : 0; b.w *= .4; } else { b.x = nx; b.y = ny; b.z = nz; b.r += b.w * dt; } }
-  for (const l in pools) pools[l].count = 0; for (const b of bits) { const m = pools[b.l], i = m.count; if (i >= 150) continue; m.setMatrixAt(i, mm.compose(pp.set(b.x, b.y, b.z), qq.setFromAxisAngle(ax, b.r), sv.setScalar(b.s * Math.min(1, b.t * 3)))); m.count++; } for (const l in pools) if (pools[l].count) pools[l].instanceMatrix.needsUpdate = true;
+  for (const l in pools) pools[l].count = 0; for (const b of bits) { const m = pools[b.l], i = m.count; if (i >= 150) continue; m.setMatrixAt(i, mm.compose(pp.set(b.x, b.y, b.z), qq.setFromAxisAngle(ax, b.r), sv.setScalar(b.s * Math.min(1, b.t * 3)))); m.count++; } for (const l in pools) if (pools[l].visible = pools[l].count > 0) pools[l].instanceMatrix.needsUpdate = true;
   const q = puff.geometry.attributes.position, a = puff.geometry.attributes.a; puffs = puffs.filter(d => (d.t += dt) < d.l); puffs.forEach((d, i) => { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vx *= 1 - 1.5 * dt; d.vz *= 1 - 1.5 * dt; q.setXYZ(i, d.x, d.y, d.z); a.setXY(i, d.s * (1 + d.t * (d.g || 2.2)), (d.g ? .34 : .26) * (1 - d.t / d.l)); }); puff.geometry.setDrawRange(0, puffs.length); q.needsUpdate = a.needsUpdate = true;
 }
 
@@ -208,7 +248,7 @@ function move(dt) {
   }
   const r = Math.hypot(P.x, P.z); if (r > EDGE) { P.x *= EDGE / r; P.z *= EDGE / r; } if (!Number.isFinite(P.x + P.y + P.z)) { log('Position was lost, returned to the start'); teleport('start'); }
 }
-function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], truck: [8.4, 0, -1.6, 3.14, -.1], lever: [1.6, 0, -2.6, 0, -.2], stacker: [11.2, 0, -5.4, 1.2, -.25], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
+function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], bay: [10.6, 0, 3.6, 3.14, -.05], office: [SPOT.pc.x - 1.0, 0, SPOT.pc.z, -1.57, -.25], truck: [3.6, 0, 6.4, -2.1, .02], lever: [1.6, 0, -2.6, 0, -.2], stacker: [11.2, 0, -5.4, 1.2, -.25], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
 
 // ---------- time of day
 const C = h => new THREE.Color(h), mixC = (a, b, t) => C(a).lerp(C(b), t), sunDir = new THREE.Vector3();
@@ -236,7 +276,7 @@ function resize() { cam.fov = viewFov(); vmCam.fov = upright() ? 62 : 44;
 const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, millShadow = 0;
 function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
-  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
+  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P, S.truckSpeed) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + 1.58 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animHeld(dt); animBits(dt);
   const q = cam.position, under = inShed(q.x, q.z, .2) && q.y < 4, lit = under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
@@ -273,15 +313,19 @@ function setupInput() {
   const stop = () => { input.mx = input.my = 0; input.mine = input.jump = input.down = false; input.keys = {}; }; document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); save(); suspend(true); } else suspend(false); }); addEventListener('blur', stop);
   window.onAppPause = () => { stop(); save(); paused = true; suspend(true); }; window.onAppResume = () => { paused = false; suspend(false); };
 }
-function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET.size; const full = mill.boards >= PALLET.size; $('pal').classList.toggle('full', full); $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
+function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; const line = mill.own >= ALL && mill.last === PLANK, out = mill.outs[mill.last < ROUGH ? 0 : mill.last < PLANK ? 1 : 2]; $('pal').style.display = mill.own ? '' : 'none'; $('palt').textContent = line ? 'Pallet' : cap(KINDS[mill.last || 1][1]); $('boards').textContent = line ? mill.boards + '/' + PALLET.size : out.list.length + '/' + out.cap; const full = line ? mill.boards >= PALLET.size : !!mill.blocked, o1 = inv.orders[0]; $('ord').style.display = o1 ? '' : 'none'; if (o1) $('order').textContent = Math.min(o1.n, yard.forOrder(o1).length) + '/' + o1.n; $('pal').classList.toggle('full', full); $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
-let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 4, inv, yard: yard.save(), pal: mill.pal ? mill.pal.n : 0, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
+let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 5, inv, yard: yard.save(), pal: mill.pal ? pack(mill.pal.list) : '', mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
 
 export const api = {
   S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, yard: () => yard, loadLog, toggleMill, swapTool, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,
   version: () => { try { return native ? native.version() : (window.BUILD || 'dev'); } catch { return 'dev'; } },
-  addMoney(n) { inv.money = Math.max(0, inv.money + n); hud(); save(); }, clearInv() { inv.money = inv.felled = inv.hits = 0; yard.rack = []; yard.fillRack(); hud(); save(); }, addLogs(n) { for (let i = 0; i < n; i++) if (!yard.store(Math.random() < .3 ? 1 : 0)) break; shadowDirty = true; hud(); save(); }, fillPallet(n) { if (mill.pal) yard.setN(mill.pal, n); shadowDirty = true; hud(); save(); },
+  addMoney(n) { inv.money = Math.max(0, inv.money + n); hud(); save(); }, clearInv() { inv.money = inv.felled = inv.hits = 0; yard.rack = []; yard.fillRack(); yard.bunk = []; yard.drawBunk(); yard.bpal.list = []; yard.fill(yard.bpal); hud(); save(); }, addLogs(n) { for (let i = 0; i < n; i++) if (!yard.store([LOG_K, anyWood()])) break; shadowDirty = true; hud(); save(); }, fillPallet(n) { if (mill.pal) yard.setN(mill.pal, n); shadowDirty = true; hud(); save(); },
+  setOwn, office: () => office, newOffers() { inv.offers = []; stockOffers(); save(); },
+  fillBay() { if (yard.locked) return; while (yard.bunk.length < BUNK_MAX) yard.bunk.push([yard.bunk.length % 3 === 2 ? 1 : 0, anyWood()]); yard.drawBunk(); yard.setN(yard.bpal, 40); shadowDirty = true; hud(); save(); },
+  fillOrder() { const o = inv.orders[0]; if (!o || yard.locked) return; for (let n = o.n - yard.forOrder(o).length; n > 0; n--) { const q = [o.k, Math.max(0, o.sp)]; if (flat(o.k)) { if (yard.bpal.n < PALLET.max) yard.add(yard.bpal, q); } else if (yard.bunk.length < BUNK_MAX) yard.bunk.push(q); } yard.drawBunk(); shadowDirty = true; hud(); save(); },
+  callTruck() { if (yard.truck.busy) return; const g = yard.goods(); if (g.length) callTruck(g); },
   setSaw(v) { inv.saw = v; inv.tool = v ? 'saw' : 'axe'; hud(); save(); }, setAxe(n) { inv.axe = n; hud(); save(); },
   fell(n) { const l = forest.near(P, n); l.forEach((t, i) => setTimeout(() => { forest.fell(t, P); inv.felled++; play('crack'); shadowDirty = true; hud(); }, i * 180)); saveSoon(); },
   regrow() { forest.regrow(); shadowDirty = true; setMarks(); save(); }, resetAll() { noSave = true; store.del('lumber.save'); store.del('lumber.settings'); location.reload(); },

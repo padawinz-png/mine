@@ -117,9 +117,24 @@ a=np.sin(2*np.pi*48*(xx+yy));b=np.sin(2*np.pi*48*(xx-yy));h=np.clip(a*b,0,1);n=f
 f=fbm(100,100,2,371);n=fbm(4,4,5,372);rub=(grey(.72+.25*n+.08*f,.5),f*.05+n*.12,3,.48+.08*n);add('grubber',*rub)
 e,_,o,_=cells(5200,301,.006);n=fbm(4,4,7,302,.6);add('gleather',grey(.62+.34*n+.10*(o-.5)),ss(0,.006,e)*.10+n*.45,4,.58+.12*n)
 add('gorange',rub[0]*np.array([1.,.56,.17]),*rub[1:])
+# 24 oak bark: grey, deep crossing furrows
+X=xx*9+.7*fbm(4,3,5,241);Y=yy*4+.9*fbm(5,3,4,242);fu=abs(np.sin(np.pi*(X+.5*np.sin(np.pi*2*Y))))*abs(np.sin(np.pi*(X-.5*np.sin(np.pi*2*Y+1.3))));fu=ss(.0,.62,fu);g=fbm(34,10,5,243,.65)
+c=ramp(.36+.55*g+.42*fu,'26241f','55524a','7d786c','a19b8c')*(.56+.44*fu)[...,None];mo=ss(.10,.38,fbm(3,3,5,244))*.35;c=c*(1-mo[...,None])+mo[...,None]*c*np.array([.80,1.12,.62]);add('obark',c,fu*.9+g*.3,9,.95)
+# 25 larch bark: red brown scales
+e,_,o,_=cells(170,251,.05,.55);g=fbm(26,8,5,252,.62);p=ss(.004,.035,e);c=ramp(.48+.5*g+.30*(o-.4),'4a2a1c','85503a','a8745a','c79b80')*(.45+.55*p)[...,None];add('lbark',c,p*.6+o*.35+g*.3,7,.92)
+# 26, 27 oak and larch wood: the same grain as fresh wood in other colours
+W_=L[2];TINT={'owood':(.66,.55,.45),'lwood':(.93,.73,.60)}
+for q in ('owood','lwood'): L.append((q,np.clip(W_[1]*np.array(TINT[q]),0,1),W_[2],W_[3],W_[4]))
+# 28 oak leaves, 29 larch needles in autumn gold
+c,h=scatter(1500,281,leaf,'#141d08',['31511a','3f6322','4c7428','2a4717','5b7f30'],15,24,28,44);add('oleaf',c*(.9+.35*fbm(5,5,4,285))[...,None],h,5,.75)
+c,h=scatter(5200,291,needle,'#3a2a08',['b98a1e','d6a52c','e3bb48','a3761a','c9962a'],2.4,3.8,20,40,1);add('lneedle',c*(.85+.5*fbm(4,4,5,292))[...,None],h,5,.95)
+# 30 aluminium tread plate
+u=(xx*16)%1-.5;v=(yy*16)%1-.5;al=((np.floor(xx*16)+np.floor(yy*16))%2)*2-1;a=(u+al*v)*.7071;b=(u-al*v)*.7071;ba=ss(1.,.75,np.sqrt((a/.40)**2+(b/.13)**2));g=fbm(8,8,5,302);add('tread',ramp(.52+.35*ba+.35*g,'6c7074','9ba0a4','cfd3d6'),ba*.6+g*.1,4,.36+.1*g)
+# 31 dirt road: packed gravel with small stones
+n=fbm(5,5,6,311,.6);e,_,o,_=cells(1700,312,.01);p=ss(.0,.012,e)*(o>.62);c=ramp(.45+.6*n+.35*fbm(70,70,2,313),'5a4c3b','7d6c55','9c8a70');c=c*(1-.55*p[...,None])+.55*p[...,None]*ramp(o,'8a8378','b5aea2');add('road',c,n*.5+p*.25,5,.95)
 os.makedirs(OUT,exist_ok=True)
-A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(6)],0)
-NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(6)],0)
+A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(8)],0)
+NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(8)],0)
 Image.fromarray((A*255).astype('uint8')).save(OUT+'/albedo.jpg',quality=88)
 Image.fromarray((NN*255).astype('uint8')).save(OUT+'/normal.jpg',quality=90,subsampling=0)
 print([l[0] for l in L])
