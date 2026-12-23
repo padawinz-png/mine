@@ -1,4 +1,5 @@
 // One physically based material for everything: 32 texture layers in a texture array.
+// With gloss, layers from 32 up are plain surfaces without a texture: 32 paint, 33 glass, 34 chrome, 35 rubber, 36 lamp, 37 plastic.
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
 export const shared = { tAlb: { value: null }, tNrm: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 } };
@@ -11,7 +12,7 @@ export async function loadTextures(renderer, alb, nrm) {
   };
   shared.tAlb.value = await mk(alb, THREE.SRGBColorSpace); shared.tNrm.value = await mk(nrm, THREE.NoColorSpace);
 }
-export function makeMaterial(opt = {}, { wind = false } = {}) {
+export function makeMaterial(opt = {}, { wind = false, gloss = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opt });
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared);
@@ -40,6 +41,11 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>`)
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
  reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.||lay==29.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
+    if (gloss) for (const [a, b] of [
+      [' diffuseColor.rgb*=tA*vDat.z;', ' if(lay>31.5){ tN=vec3(.5,.5,lay==32.?.30:lay==33.?.06:lay==34.?.10:lay==35.?.85:lay==36.?.12:.55); tA=lay==33.?vec3(3.6,4.2,4.8):vec3(1.); }\n diffuseColor.rgb*=tA*vDat.z;'],
+      ['float roughnessFactor=', 'float roughnessFactor=lay>31.5?tN.b:'], ['float metalnessFactor=', 'float metalnessFactor=lay==34.?1.:lay==33.?.55:'],
+      ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if(lay==36.) totalEmissiveRadiance+=diffuseColor.rgb*.45;'],
+      ['+=uDay*diffuseColor.rgb*', '+=(lay==34.?.12:1.)*uDay*diffuseColor.rgb*']]) { if (!s.fragmentShader.includes(a)) throw new Error('shader: ' + a); s.fragmentShader = s.fragmentShader.replace(a, b); }
   };
-  m.customProgramCacheKey = () => 'mine' + wind; return m;
+  m.customProgramCacheKey = () => 'mine' + wind + gloss; return m;
 }

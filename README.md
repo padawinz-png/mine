@@ -33,6 +33,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `web/src/main.js` player, chopping, lighting, saving
 - `web/src/debug.js` debug menu and update screen
 - `android/` the Android app: full screen WebView host and the updater
+- `tools/truck` the lumber truck: `models.py` has five designs, `game.py` cuts number 3 into the moving parts used by `web/src/truck.js`
 - `tools/` texture and axe model generators, release script
 
 ## Build

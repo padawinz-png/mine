@@ -258,7 +258,15 @@ function applyTime(env) {
   sun.color.copy(el < 0 ? C(0x8fa8d8) : mixC(0xfff0da, 0xff9a52, gold)); sun.intensity = el < 0 ? .35 * ss(0, -.12, el) : 3.7 * ss(0, .18, el); hemi.color.copy(mixC(0x35486e, 0xbdd3ee, day)); hemi.groundColor.copy(mixC(0x0c0f16, 0x8b7d66, day)); hemi.intensity = 1.5 + .25 * day;
   const u = sky.material.uniforms; u.top.value.copy(mixC(0x050a18, 0x2f6fb5, day)); u.hor.value.copy(mixC(0x101a30, 0xb4cbe0, day).lerp(C(0xf0a878), gold * .75)); u.cloud.value.copy(mixC(0x141d30, 0xf4f1ec, day).lerp(C(0xffb98f), gold * .7)); u.sunC.value.copy(el < 0 ? C(0x9db4e0).multiplyScalar(.35) : sun.color); u.sun.value.copy(sunDir); u.star.value = 1 - day;
   scene.fog.color.copy(u.hor.value).multiplyScalar(.94); vSun.color.copy(sun.color); vHemi.color.copy(hemi.color).lerp(C(0xb9b4aa).multiplyScalar(.15 + .85 * day), .7); vHemi.groundColor.copy(hemi.groundColor); shadowDirty = true;
-  if (env) { const tc = u.top.value.clone(), g = tc.getHSL({}); u.top.value.lerp(C(0x8d9096).multiplyScalar(g.l * 1.6), .75); const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matTool.envMap = envRT.texture; if (o) o.dispose(); m.geometry.dispose(); u.top.value.copy(tc); }
+  if (env) { const tc = u.top.value.clone(), g = tc.getHSL({}); u.top.value.lerp(C(0x8d9096).multiplyScalar(g.l * 1.6), .75); const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matTool.envMap = envRT.texture; if (o) o.dispose(); m.geometry.dispose(); u.top.value.copy(tc); shineEnv(day); }
+}
+// what the truck's paint and chrome mirror: the sky, a row of trees and the gravel
+let shineRT;
+function shineEnv(day) {
+  const s = new THREE.Scene(), l = .10 + .90 * day, col = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * l, g * l, b * l), side: THREE.DoubleSide, fog: false }), own = [], add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); s.add(o); own.push(g, m); };
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), sky.material); s.add(dome); own.push(dome.geometry); add(new THREE.CircleGeometry(8.5, 24).rotateX(-Math.PI / 2), col(.17, .14, .105), 0, -.9, 0);
+  for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * Math.PI, h = 2.3 + 1.1 * Math.sin(i * 7.3), k = .7 + .5 * Math.sin(i * 3.1) ** 2; add(new THREE.ConeGeometry(.75, h, 5), col(.045 * k, .085 * k, .030 * k), Math.cos(a) * 7, h / 2 - .9, Math.sin(a) * 7); }
+  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
 }
 function applySettings() {
 PALLET.size = S.pallet; if (mill && yard) hud(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS]) m.wireframe = S.wire; setVolume(S.volume);

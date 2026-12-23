@@ -40,7 +40,7 @@ export class Yard {
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, .56), new THREE.MeshLambertMaterial({ map: tx, color: 0xd8d2c6 })); m.position.set(c.x, 2.36, c.z - .25 + s * .04); m.rotation.y = s < 0 ? PI : 0; this.group.add(m); }
     solid(c.x - 1.24, -.2, c.z - .34, c.x - 1.06, 2.7, c.z - .16); solid(c.x + 1.06, -.2, c.z - .34, c.x + 1.24, 2.7, c.z - .16);
     this.bunkBox = solid(b.x - 1.3, -.2, b.z - 1.3, b.x + 1.3, .4, b.z + 1.3); this.bunkPile = new Pile(this.group, this.geoOf, mat, BUNK_MAX); this.bpal = this.put(this.pallet(), p.x, p.z, 0);
-    this.truck = new CraneTruck(mat, mill.mk, { play: ev.play, solid: (o, on) => this.solid(o, on), arrived: () => ev.arrived(), gone: () => ev.gone(), loaded: v => { this.unpaid = null; this.showing = null; this.bpal.g.visible = true; this.drawBunk(); ev.paid(v); }, lift: J => { for (const q of J.parts) if (q.i !== undefined) this.hidden.add(q.i); this.drawBunk(); } }); this.group.add(this.truck.root); this.drawBunk();
+    this.truck = new CraneTruck({ play: ev.play, solid: (o, on) => this.solid(o, on), arrived: () => ev.arrived(), gone: () => ev.gone(), loaded: v => { this.unpaid = null; this.showing = null; this.bpal.g.visible = true; this.drawBunk(); ev.paid(v); }, lift: J => { for (const q of J.parts) if (q.i !== undefined) this.hidden.add(q.i); this.drawBunk(); } }); this.group.add(this.truck.root); this.drawBunk();
   }
   solid(o, on) { const i = this.colliders.indexOf(o); if (on && i < 0) this.colliders.push(o); if (!on && i >= 0) this.colliders.splice(i, 1); }
 
