@@ -1,8 +1,8 @@
 {
- "code": 13,
- "name": "3.0",
- "file": "Mine-3.0.apk",
- "size": 7797181,
- "sha256": "b5039f926e3842ec0aa50f373276310cc96dda0fc8703d4807b0e80b06e01ef0",
- "notes": "Computer in the workshop where you buy each machine and take special orders. Sell logs, debarked logs, beams and planks one by one in the new selling bay, picked up by a crane truck. Oak and larch trees."
+ "code": 14,
+ "name": "3.0.1",
+ "file": "Mine-3.0.1.apk",
+ "size": 7796465,
+ "sha256": "0c0270ffbd7ba9dbfcf093d2d90a05548901e50ad93c746a9958ecb56b859edc",
+ "notes": "The truck's crane now works by itself. The driver no longer comes out."
 }
