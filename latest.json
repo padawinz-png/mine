@@ -1,8 +1,8 @@
 {
- "code": 10,
- "name": "2.5",
- "file": "Mine-2.5.apk",
- "size": 5764957,
- "sha256": "968a2e1b234f10522af1845d764b87ee97c4e84c131febe13cda6ef051d4cc3c",
- "notes": "The game is sideways again, he wears work gloves, and the Pallet full sign is gone. The red light still shows when the pallet is full."
+ "code": 11,
+ "name": "2.6",
+ "file": "Mine-2.6.apk",
+ "size": 5859477,
+ "sha256": "780da486deb8e1cd75c451d474ec75d8bcbfa7a28ee51c9c9bf5537ae747495d",
+ "notes": "New black mechanic gloves, and a much denser forest with thin, thick, short and tall trees."
 }
