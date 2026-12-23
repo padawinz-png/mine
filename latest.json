@@ -1,8 +1,8 @@
 {
- "code": 16,
- "name": "3.2",
- "file": "Mine-3.2.apk",
- "size": 8974406,
- "sha256": "df700878158b6d3e9d892350e92737524581ccaa31e370423082ec780289d906",
- "notes": "New pine, birch, oak and larch with separate leaves and needles. Tree quality setting in Debug, Graphics"
+ "code": 17,
+ "name": "3.3",
+ "file": "Mine-3.3.apk",
+ "size": 8975066,
+ "sha256": "0cd32cb36e53b622acf27175f073dca8b20ebda9e6a2264ab9391ff04b4abcd3",
+ "notes": "Lighter middle trees as the standard, and much less drawing work for shadows, leaves and sky"
 }
