@@ -1,8 +1,8 @@
 {
- "code": 17,
- "name": "3.3",
- "file": "Mine-3.3.apk",
- "size": 8975066,
- "sha256": "0cd32cb36e53b622acf27175f073dca8b20ebda9e6a2264ab9391ff04b4abcd3",
- "notes": "Lighter middle trees as the standard, and much less drawing work for shadows, leaves and sky"
+ "code": 18,
+ "name": "3.4",
+ "file": "Mine-3.4.apk",
+ "size": 8981654,
+ "sha256": "f7face7da11c8065d8b702b62d3b4e54a180726ee9e8f4217d45b8529115a2d0",
+ "notes": "A log hut to live in, with a bed, a fireplace and an iron stove"
 }
