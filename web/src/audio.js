@@ -1,5 +1,5 @@
 // All sounds are synthesised, no audio files needed.
-let C = null, out, rev, noise, wind, mill; export const vol = { master: .8 };
+let C = null, out, rev, noise, wind, mill, chain; export const vol = { master: .8 };
 export function initAudio() {
   if (C) { if (C.state !== 'running') C.resume(); return; }
   const K = window.AudioContext || window.webkitAudioContext; if (!K) return; C = new K(); out = C.createGain(); out.gain.value = vol.master; const cp = C.createDynamicsCompressor(); out.connect(cp).connect(C.destination);
@@ -8,12 +8,14 @@ export function initAudio() {
   const loop = (f, q, g) => { const s = C.createBufferSource(); s.buffer = noise; s.loop = true; const b = C.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; const v = C.createGain(); v.gain.value = g; s.connect(b).connect(v).connect(out); s.start(); return { b, v }; };
   wind = loop(420, .6, .03);
   const tone = (type, f, cut) => { const o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = type; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = cut; v.gain.value = 0; o.connect(b).connect(v).connect(out); o.start(); return { o, v }; };
+  chain = { a: tone('sawtooth', 60, 900), b: tone('square', 31, 500), n: loop(2300, .9, 0) };
   mill = { hiss: loop(180, .7, 0), rattle: loop(1500, .8, 0), whine: tone('sawtooth', 210, 1500), hum: tone('triangle', 52, 300), cut: loop(2600, 1.1, 0) };
 }
 export function suspend(p) { if (C) p ? C.suspend() : C.resume(); }
 export function setVolume(v) { vol.master = v; if (out) out.gain.value = v; }
 let nextBird = 3; export function ambience(t, day) { if (!C || C.state !== 'running') return; wind.v.gain.value = .022 + .014 * Math.sin(t * .35); wind.b.frequency.value = 420 + 160 * Math.sin(t * .23); if (t > nextBird || nextBird > t + 20) { nextBird = t + 2.5 + Math.random() * 7; if (day > .3) { const f = 2300 + Math.random() * 1700, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) setTimeout(() => C && chirp(f * (1 + .12 * Math.random())), i * 130); } } }
 // the sawmill's running sound: pow is engine speed, cut is how hard a blade is working, near values are loudness by distance
+export function sawSound(on, rev, cut) { if (!C || C.state !== 'running') return; const t = C.currentTime, s = (p, v) => p.setTargetAtTime(v, t, .04), w = 1 + .05 * Math.sin(t * 31); s(chain.a.v.gain, on * (.05 + .11 * rev)); s(chain.b.v.gain, on * (.05 + .06 * rev)); s(chain.a.o.frequency, (48 + 150 * rev - 34 * cut) * w); s(chain.b.o.frequency, (24 + 75 * rev - 17 * cut) * w); s(chain.n.v.gain, on * (.01 + .05 * rev + .22 * cut)); }
 let beat = 0; export function machines(pow, cut, near, engine, turn) {
   if (!C || C.state !== 'running') return; const t = C.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .06), g = near * near;
   set(mill.hum.v.gain, .16 * pow * engine); set(mill.hum.o.frequency, 26 + 26 * pow); set(mill.rattle.v.gain, .035 * pow * g); set(mill.whine.v.gain, (.016 * pow + .05 * cut) * g); set(mill.whine.o.frequency, 60 + 240 * pow - 45 * cut); set(mill.cut.v.gain, .34 * cut * g); set(mill.hiss.v.gain, .05 * pow * engine);
@@ -38,6 +40,9 @@ export function play(k) {
   else if (k === 'step') { burst(900 * r, .6, .11, .07); burst(220, .7, .16, .08, 'lowpass'); }
   else if (k === 'thunk') { ping(95 * r, .5, .14, 'triangle'); burst(300, .7, .6, .12, 'lowpass'); }
   else if (k === 'plank') { ping(300 * r, .35, .07, 'triangle'); ping(520 * r, .18, .05, 'triangle'); burst(1500, .8, .35, .05); }
+  else if (k === 'cash') { [660, 880, 1320].forEach((f, i) => setTimeout(() => C && ping(f, .3, .22, 'triangle'), i * 80)); }
+  else if (k === 'alarm') { [0, 1, 2].forEach(i => setTimeout(() => C && ping(740, .3, .22, 'square'), i * 330)); }
+  else if (k === 'truck') { const t = C.currentTime, o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(34, t); o.frequency.linearRampToValueAtTime(74, t + 2.5); o.frequency.linearRampToValueAtTime(60, t + 7); b.type = 'lowpass'; b.frequency.value = 340; v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(.4, t + .5); v.gain.linearRampToValueAtTime(.25, t + 3); v.gain.exponentialRampToValueAtTime(.001, t + 7.5); o.connect(b).connect(v); v.connect(out); o.start(t); o.stop(t + 7.6); }
   else if (k === 'steam') { burst(3200, .4, .5, 1.1); burst(900, .5, .3, .8); }
   else if (k === 'click') ping(900, .06, .05);
 }

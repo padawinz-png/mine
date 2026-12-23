@@ -1,15 +1,15 @@
 // The working sawmill: a line of steam driven machines that turns a log into boards.
 // log deck > debarker > head saw with carriage > gang saw > trim saw > planer > board stacker
 import * as THREE from 'three';
-import { L, SHED } from './world.js';
+import { L, SPOT } from './world.js';
+import { PALLET, palletSlot } from './yard.js';
 import { Geo, M4 } from './props.js';
 import { rng, ss } from './noise.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t, cl = t => Math.max(0, Math.min(1, t)), ez = t => ss(0, 1, t);
 export const LINE = -6.7, LY = .95;                                        // where the centre of a log travels
 const LEN = 2.6, R0 = .24, HALF = .17, N = 5, PITCH = .068, THICK = .056;  // log length and radius, half width of the squared log, boards
 const XD = -10.6, XH = -5.6, XG = -1.4, XT = 3.3, XP = 5.9, XS = 8.4, ZS = -4.95, XIN = -14.2, BLADE_Z = LINE + HALF + .006;
-export const LOG_COST = 3, PER_LOG = N, STACK_MAX = 96;
-export const SPOTS = { lever: V3(1.6, 0, -3.45), deck: V3(-12.35, 0, -3.1) };
+const HOLD = -12.55;                                                       // a log waits here, just before the debarker, until the one ahead has been squared
 // seconds each log spends at each machine
 const PASS = 2.9, SLIDE = 2.7, DUR = { deck: 0, debark: 7.2, saw: 1.2 + 3 * PASS + 1.8, gang: 5.2, trim: 4.4, plane: N * SLIDE + 2.2 };
 export const STAGES = Object.keys(DUR);
@@ -34,7 +34,7 @@ function shapes() {
   const sec = [circle(R0)]; for (let k = 0; k < 4; k++) sec.push(clipPoly(sec[k], side(k), HALF));
   const slab = k => clipPoly(sec[k], side(k).map(v => -v), -HALF - .012), all = () => true, bz = i => (i - (N - 1) / 2) * PITCH;
   return {
-    bark: made(G => extrude(G, circle(R0 + .022, 11), LEN, L.BARK, { tex: 1.3 })), sec: sec.map((p, k) => made(G => extrude(G, p, LEN, L.WOOD, { sawn: onCut(k), tint: 1.14 }))), slab: [0, 1, 2, 3].map(k => made(G => extrude(G, slab(k), LEN, L.WOOD, { sawn: (a, b) => { const n = side(k); return a[0] * n[0] + a[1] * n[1] < HALF + .014 && b[0] * n[0] + b[1] * n[1] < HALF + .014; }, tint: 1.1 }))),
+    bark: [L.BARK, L.BIRCH].map(l => made(G => extrude(G, circle(R0 + .022, 11), LEN, l, { tex: 1.3 }))), sec: sec.map((p, k) => made(G => extrude(G, p, LEN, L.WOOD, { sawn: onCut(k), tint: 1.14 }))), slab: [0, 1, 2, 3].map(k => made(G => extrude(G, slab(k), LEN, L.WOOD, { sawn: (a, b) => { const n = side(k); return a[0] * n[0] + a[1] * n[1] < HALF + .014 && b[0] * n[0] + b[1] * n[1] < HALF + .014; }, tint: 1.1 }))),
     pack: made(G => { for (let i = 0; i < N; i++) extrude(G, rect(-HALF, bz(i) - THICK / 2, HALF, bz(i) + THICK / 2), LEN - .2, L.WOOD, { sawn: all, tint: .92 + .06 * (i % 3) }); }),
     ends: [-1, 1].map(s => made(G => { for (let i = 0; i < N; i++) extrude(G, rect(-HALF, bz(i) - THICK / 2, HALF, bz(i) + THICK / 2), .1, L.WOOD, { x: s * (LEN / 2 - .05), sawn: all, tint: .92 + .06 * (i % 3) }); })),
     rough: made(G => extrude(G, rect(-THICK / 2, -HALF, THICK / 2, HALF), LEN - .2, L.WOOD, { sawn: all, tint: .95 })), smooth: made(G => extrude(G, rect(-.022, -HALF + .006, .022, HALF - .006), LEN - .2, L.WOOD, { sawn: all, tint: 1.22, tex: .9 })), bz,
@@ -46,7 +46,7 @@ function disc(G, r, teeth, th, lay = L.BLADE, tint = .85) {        // a circular
 
 export class Mill {
   constructor(mat, matD, mk, ev) {
-    this.ev = ev; this.mk = mk; this.items = []; this.on = false; this.pow = 0; this.t = 0; this.ang = 0; this.boards = 0; this.group = new THREE.Group(); this.colliders = []; this.anim = []; this.emit = {}; this.active = false; this.cutting = 0;
+    this.ev = ev; this.mk = mk; this.items = []; this.on = false; this.pow = 0; this.t = 0; this.ang = 0; this.pal = null; this.next = null; this.group = new THREE.Group(); this.colliders = []; this.anim = []; this.emit = {}; this.active = false; this.cutting = 0;
     this.green = mk({ color: new THREE.Color(.62, 1.25, .78) }); this.red = mk({ color: new THREE.Color(1.75, .50, .32) }); this.mat = mat; this.S = shapes(); this.clip = {};
     for (const [k, x] of [['D', XD], ['H', XH], ['G', XG], ['P', XP]]) this.clip[k] = [-1, 1].map(s => mk({ clippingPlanes: [new THREE.Plane(V3(s, 0, 0), -s * x)] }));   // [still uncut side, cut side]
     this.build(matD); this.pose();
@@ -110,9 +110,9 @@ export class Mill {
     bed(XP + .5, 9.95, 4); for (let x = XP + .7; x < 9.9; x += .36) roller(x, LY + .06, LINE, .06, .44);
 
     // ---- 7. stacker: a travelling lifter that carries finished boards to the stack
-    for (const x of [XS - 1.55, XS + 1.55]) { for (const z of [LINE - .55, ZS + 1.02]) { g.box(x, 1.25, z, .12, 2.5, .12, L.STEEL, 1.3); solid(x - .1, -.2, z - .1, x + .1, 2.5, z + .1); } g.box(x, 2.5, (LINE + ZS) / 2 + .23, .12, .12, ZS - LINE + 1.7, L.STEEL, 1.3); } for (const s of [-.8, 0, .8]) w.box(XS + s, .05, ZS, .1, .1, 1.5, L.TIMBER, 1.4, { grain: 'z' }); this.stackBox = { min: [XS - 1.2, -.2, ZS - .74], max: [XS + 1.2, .1, ZS + .74], kind: 'wood' }; this.colliders.push(this.stackBox);
+    for (const x of [XS - 1.55, XS + 1.55]) { for (const z of [LINE - .55, ZS + 1.02]) { g.box(x, 1.25, z, .12, 2.5, .12, L.STEEL, 1.3); solid(x - .1, -.2, z - .1, x + .1, 2.5, z + .1); } g.box(x, 2.5, (LINE + ZS) / 2 + .23, .12, .12, ZS - LINE + 1.7, L.STEEL, 1.3); } 
     this.trolley = move(k => { k.box(0, 2.62, 0, 3.3, .10, .30, L.STEEL, 1.4, { tint: .95 }); for (const x of [-1.55, 1.55]) for (const z of [-.12, .12]) k.cyl(x, 2.57, z, .06, .16, 8, L.STEEL, 3, { tint: .5 }, X); }, this.red); this.lift = move(k => { k.box(0, .10, 0, 2.0, .07, .09, L.STEEL, 2, { tint: .9 }); for (const x of [-.8, .8]) { k.box(x, .06, 0, .08, .06, .34, L.STEEL, 2, { tint: .8 }); for (const s of [-1, 1]) k.box(x, .0, s * .19, .08, .15, .025, L.STEEL, 2, { tint: .7 }); } }, this.red); this.mast = move(k => k.box(0, .5, 0, .06, 1, .06, L.STEEL, 2, { tint: .9 }));
-    this.stack = new THREE.InstancedMesh(this.S.smooth, this.mat, STACK_MAX); for (let i = 0; i < STACK_MAX; i++) { const p = this.slot(i); this.stack.setMatrixAt(i, M4(p.x, p.y, p.z)); } this.stack.computeBoundingSphere(); this.stack.count = 0; this.stack.castShadow = this.stack.receiveShadow = true; this.group.add(this.stack);
+    g.box(XS + 1.55, 1.62, ZS + 1.13, .2, .3, .1, L.STEEL, 2, { tint: .6 }); this.light = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0x33ff55 })); this.light.position.set(XS + 1.55, 1.68, ZS + 1.19); this.group.add(this.light);
 
     // ---- steam engine: boiler, chimney, cylinder, flywheel and the belt to the shaft under the roof
     const ez0 = -9.75, bx = -4.4; for (const x of [bx - .8, bx + .8]) w.box(x, .22, ez0, .3, .45, .9, L.ROCK, 1); w.cyl(bx, .98, ez0, .58, 2.5, 14, L.STEEL, 1, { tint: .42 }, X); for (const x of [-1.2, -.4, .4, 1.2]) w.cyl(bx + x, .98, ez0, .60, .06, 14, L.STEEL, 2, { tint: .8 }, X); w.cyl(bx + 1.28, .80, ez0, .24, .06, 10, L.STEEL, 2, { tint: .6 }, X); w.box(bx + 1.32, .80, ez0 + .1, .03, .06, .3, L.STEEL, 2, { tint: 1 }); w.cyl(bx - .9, 3.4, ez0, .17, 4.0, 10, L.STEEL, 1.4, { tint: .38 }); w.cyl(bx - .9, 5.42, ez0, .24, .16, 10, L.STEEL, 1.4, { tint: .5 }); w.cyl(bx + .3, 1.66, ez0, .2, .3, 10, L.STEEL, 2, { tint: .9 }); solid(bx - 1.35, -.2, ez0 - .6, bx + 1.4, 1.6, ez0 + .6, 'wood');
@@ -128,7 +128,7 @@ export class Mill {
     const px = fx, o = pul(px, sy, sz, .3, 8); { const q = this.belt(px, sy, sz, .3, ey, ez0 + .62, .3, 34); this.belts.push(q); }
     { const G = new Geo(), k = kit(G); k.cyl(0, 0, 0, 1, 1, 8, L.STEEL, 1, { tint: .8, vary: .5 }); k.cyl(0, 0, 0, .4, 1.25, 6, L.STEEL, 1, { tint: .5 }); const i = new THREE.InstancedMesh(G.build(), this.mat, rolls.length); i.receiveShadow = true; i.frustumCulled = false; this.group.add(i); this.rolls = { i, list: rolls }; }
     // start lever
-    const s = SPOTS.lever; w.box(s.x, .5, s.z - .55, .16, 1.0, .16, L.TIMBER, 1.4, { grain: 'cyl' }); g.box(s.x, 1.05, s.z - .55, .26, .22, .2, L.STEEL, 2); this.lever = move(k => { k.box(0, .19, 0, .035, .42, .035, L.STEEL, 3, { tint: .9 }); k.G.add(new THREE.IcosahedronGeometry(.05, 1), M4(0, .42, 0), L.STEEL, 3, { tint: 1.1, R }); }, this.red); this.lever.position.set(s.x + .16, 1.05, s.z - .55); solid(s.x - .12, -.2, s.z - .66, s.x + .12, 1.1, s.z - .44);
+    const s = SPOT.lever; w.box(s.x, .5, s.z - .55, .16, 1.0, .16, L.TIMBER, 1.4, { grain: 'cyl' }); g.box(s.x, 1.05, s.z - .55, .26, .22, .2, L.STEEL, 2); this.lever = move(k => { k.box(0, .19, 0, .035, .42, .035, L.STEEL, 3, { tint: .9 }); k.G.add(new THREE.IcosahedronGeometry(.05, 1), M4(0, .42, 0), L.STEEL, 3, { tint: 1.1, R }); }, this.red); this.lever.position.set(s.x + .16, 1.05, s.z - .55); solid(s.x - .12, -.2, s.z - .66, s.x + .12, 1.1, s.z - .44);
     for (const [G, m] of [[A, matD], [B, this.green]]) { for (let i = 1; i < G.d.length; i += 3) G.d[i] = Math.min(G.d[i], .78); const o = new THREE.Mesh(G.build(), m); o.castShadow = o.receiveShadow = true; this.group.add(o); }
   }
   // links running around two sprockets at x0 and x1
@@ -142,27 +142,32 @@ export class Mill {
     g2.add(new THREE.BoxGeometry(.096, .05, .018), M4(0, 0, 0), L.LEATHER, 3, { tint: 1.5, R }); const i = new THREE.InstancedMesh(g2.build(), this.mat, n); i.frustumCulled = false; this.group.add(i); return { i, n, x, P, S, len };
   }
   runBelt(c, d) { let j = 1; for (let k = 0; k < c.n; k++) { const s = ((d % c.len) + c.len + k * c.len / c.n) % c.len; if (s < c.S[j - 1]) j = 1; while (c.S[j] < s && j < c.S.length - 1) j++; const p = c.P[j - 1], q = c.P[j], t = (s - c.S[j - 1]) / Math.max(1e-6, c.S[j] - c.S[j - 1]); c.i.setMatrixAt(k, M4(c.x, lerp(p[0], q[0], t), lerp(p[1], q[1], t), Math.atan2(q[1] - p[1], q[0] - p[0]), 0, 0)); } c.i.instanceMatrix.needsUpdate = true; }
-  slot(i) { const row = Math.floor(i / 4), c = i % 4; return V3(XS + ((i * 7) % 5 - 2) * .008, .125 + row * .05, ZS + (c - 1.5) * .352); }
+  slot(i) { return palletSlot(i).add(V3(XS, 0, ZS)); }
 
   // ---- logs on the line
-  item() { const S = this.S, g = new THREE.Group(), m = (geo, mt = this.mat) => { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = true; o.visible = false; g.add(o); return o; }; this.group.add(g); return { s: 0, t: 0, z: null, roll: 0, fx: {}, g, bark: m(S.bark), old: m(S.sec[0]), now: m(S.sec[0]), slab: m(S.slab[0]), pack: m(S.pack), ends: S.ends.map(e => m(e)), rough: [...Array(N)].map(() => m(S.rough)), smooth: [...Array(N)].map(() => m(S.smooth)) }; }
+  item(sp = 0) { const S = this.S, g = new THREE.Group(), m = (geo, mt = this.mat) => { const o = new THREE.Mesh(geo, mt); o.castShadow = o.receiveShadow = true; o.visible = false; g.add(o); return o; }; this.group.add(g); return { sp, s: 0, t: 0, z: null, roll: 0, fx: {}, g, bark: m(S.bark[sp]), old: m(S.sec[0]), now: m(S.sec[0]), slab: m(S.slab[0]), pack: m(S.pack), ends: S.ends.map(e => m(e)), rough: [...Array(N)].map(() => m(S.rough)), smooth: [...Array(N)].map(() => m(S.smooth)) }; }
   queued() { return this.items.filter(i => i.s === 0).length; }
-  load() { if (this.queued() >= 4) return false; const it = this.item(); it.z = -2.95; it.roll = 0; this.items.push(it); this.pose(); this.ev.play('split'); this.ev.dirty(); return true; }
+  load(sp = 0) { if (this.queued() >= 4) return false; const it = this.item(sp); it.z = -2.95; it.roll = 0; this.items.push(it); this.pose(); this.ev.play('split'); this.ev.dirty(); return true; }
   setOn(v) { this.on = v; this.ev.play(v ? 'steam' : 'click'); }
-  save() { return { on: this.on, boards: this.boards, items: this.items.map(i => i.s === 5 ? [5, i.done || 0] : [i.s, 0]) }; }
-  restore(q) { if (!q) return; this.on = !!q.on; this.pow = this.on ? 1 : 0; this.boards = Math.max(0, Math.floor(q.boards) || 0); for (const [s, d] of (q.items || []).slice(0, 9)) if (STAGES[s]) { const it = this.item(); it.s = s; it.z = -2.95; if (s === 5) { it.done = d; it.t = d * SLIDE; } this.items.push(it); } this.settle(); this.pose(); }
+  save() { return { on: this.on, items: this.items.map(i => i.s === 5 ? [5, i.done || 0, i.sp] : [i.s, 0, i.sp]) }; }
+  restore(q) { if (!q) return; this.on = !!q.on; this.pow = this.on ? 1 : 0; for (const [s, d, sp] of (q.items || []).slice(0, 9)) if (STAGES[s]) { const it = this.item(sp ? 1 : 0); it.s = s; it.z = -2.95; if (s === 5) { it.done = d; it.t = d * SLIDE; } this.items.push(it); } this.settle(); this.pose(); }
+  get full() { return !this.pal || this.pal.n >= PALLET; }
+  get boards() { return this.pal ? this.pal.n : 0; }
+  // a fresh pallet is lowered into place under the stacker
+  newPallet(p) { this.pal = null; this.next = { p, t: 0 }; p.g.position.set(XS, 1.1, ZS); }
+  setPallet(p) { this.next = null; this.pal = p; this.yard.put(p, XS, ZS, 0); }
   settle() { let k = 0; for (const i of this.items) if (i.s === 0) i.z = this.waitZ(k++); }
   waitZ(k) { return LINE + .78 + k * .56; }
   clear() { for (const i of this.items) this.group.remove(i.g); this.items = []; this.pose(); this.ev.dirty(); }
-  take(n) { this.boards = Math.max(0, this.boards - n); this.stackBox.max[1] = .12 + Math.ceil(Math.min(STACK_MAX, this.boards) / 4) * .05; this.stack.count = Math.min(STACK_MAX, this.boards); }
+
 
   update(dt, speed, P) {
-    this.pow += ((this.on ? 1 : 0) - this.pow) * Math.min(1, dt * (this.on ? .9 : .6)); if (this.pow < .002) this.pow = 0; const d = dt * this.pow * speed, dist = Math.hypot(Math.max(0, Math.abs(P.x + 2) - 11), P.z + 6.7), nearBy = dist < 32; this.cutting = 0; this.t += dt;
+    const run = this.on && !this.full; if (this.next) { const q = this.next; q.t += dt; q.p.g.position.y = 1.1 * (1 - ez(q.t / .9)); if (q.t > .95) this.setPallet(q.p); this.ev.dirty(); } this.light.material.color.setHex(this.pal && this.full ? (this.t % .8 < .4 ? 0xff2a1a : 0x551008) : run ? 0x33ff55 : 0x806a20); this.pow += ((run ? 1 : 0) - this.pow) * Math.min(1, dt * (run ? .9 : this.on ? 2.5 : .6)); if (this.pow < .002) this.pow = 0; const d = this.on && this.full ? 0 : dt * this.pow * speed, dist = Math.hypot(Math.max(0, Math.abs(P.x + 2) - 11), P.z + 6.7), nearBy = dist < 32; this.cutting = 0; this.t += dt;
     if (d > 0) {
-      this.ang += d; let k = 0; const busy = new Set(this.items.map(i => i.s));
+      this.ang += d; if (!this.items.some(i => i.hold)) this.feed = (this.feed || 0) + d; let k = 0; const busy = new Set(this.items.map(i => i.s));
       for (const it of this.items) {
         if (it.s === 0) { const z = this.waitZ(k), first = k === 0; k++; const dz = Math.max(z - it.z, -d * .8); if (dz) { it.z += dz; it.roll += dz / R0; } if (first && Math.abs(z - it.z) < .01 && !busy.has(1)) { it.s = 1; it.t = 0; busy.add(1); this.ev.play('wood'); k--; } continue; }
-        const name = STAGES[it.s], was = it.t; it.t = Math.min(DUR[name], it.t + d); this.events(it, was, nearBy);
+        const name = STAGES[it.s], was = it.t; it.t = Math.min(DUR[name], it.t + d); if (it.s === 1) { const stop = .9 + (HOLD - XIN) / (-8.95 - XIN) * 6.3; it.hold = false; if (was <= stop && it.t > stop && busy.has(2)) { it.t = stop; it.hold = true; } } if (it.t !== was) this.events(it, was, nearBy);
         if (it.t >= DUR[name]) { if (it.s === 5) it.end = true; else if (!busy.has(it.s + 1)) { busy.delete(it.s); it.s++; it.t = 0; it.fx = {}; busy.add(it.s); } }
       }
       for (const i of this.items) if (i.end) this.group.remove(i.g); this.items = this.items.filter(i => !i.end);
@@ -177,7 +182,7 @@ export class Mill {
     if (it.s === 2) { const q = this.sawPass(t); if (q.cut > 0 && q.cut < 1 && q.x + LEN / 2 > XH - .3 && q.x - LEN / 2 < XH + .2) { now(1); if (sp(.9)) e.chips([XH - .15, LY - .28, BLADE_Z], [-.6, -.3, -.5], L.WOOD, 2, .7); if (sp(.3)) e.dust([XH, LY - .3, LINE - .2], [-.3, 0, -1], 1, 1.1); } if (q.k !== (it.k ?? -1)) { it.k = q.k; if (q.k > 0) e.play('wood'); } if (q.drop > .55) this.once(it, 'd' + q.k, () => e.play('thunk')); }
     if (it.s === 3) { const x = this.at(it).x; if (x + LEN / 2 > XG && x - LEN / 2 < XG) { now(.75); if (sp(.7)) e.chips([XG, LY - .2, LINE + (Math.random() - .5) * .3], [.1, -.6, .9], L.WOOD, 2, .6); if (sp(.2)) e.dust([XG, LY - .25, LINE + .4], [0, 0, 1], 1, 1); } }
     if (it.s === 4) { if (t > 2.3 && t < 3.0) { now(.8); if (sp(.8)) for (const s of [-1, 1]) e.chips([XT + s * 1.2, LY, LINE + .1], [s * .3, .2, 1], L.WOOD, 1, .6); } if (t > 3.3) this.once(it, 'ends', () => e.play('thunk')); if (t > 1.9) this.once(it, 'tip', () => e.play('wood')); }
-    if (it.s === 5) { for (let i = 0; i < N; i++) { const a = t - i * SLIDE, x = lerp(XT, XS, cl(a / (SLIDE - .1))); if (a > 0 && a < SLIDE - .1 && x + 1.2 > XP && x - 1.2 < XP) { now(.6); if (sp(.5)) e.chips([XP + .1, 1.62 - 0, LINE + .3], [.2, .5, .9], L.WOOD, 1, .5); if (sp(.3)) e.chips([XP, 1.45, LINE - 3.75], [0, -1, 0], L.WOOD, 1, .6); } if (a - SLIDE > 1.55 && i >= (it.done || 0)) { it.done = i + 1; this.boards++; this.take(0); e.play('plank'); e.board(); } } }
+    if (it.s === 5) { for (let i = 0; i < N; i++) { const a = t - i * SLIDE, x = lerp(XT, XS, cl(a / (SLIDE - .1))); if (a > 0 && a < SLIDE - .1 && x + 1.2 > XP && x - 1.2 < XP) { now(.6); if (sp(.5)) e.chips([XP + .1, 1.62 - 0, LINE + .3], [.2, .5, .9], L.WOOD, 1, .5); if (sp(.3)) e.chips([XP, 1.45, LINE - 3.75], [0, -1, 0], L.WOOD, 1, .6); } if (a - SLIDE > 1.55 && i >= (it.done || 0)) { it.done = i + 1; this.yard.setN(this.pal, this.pal.n + 1); e.play('plank'); e.board(); } } }
   }
   sawPass(t) {     // which cut, how far along, and where the carriage is
     const A = -7.4, B = -3.75; if (t < 1.2) return { k: 0, x: lerp(-8.95, A, ez(t / 1.2)), cut: 0, turn: 0, drop: 0, load: 1 - t / 1.2 }; t -= 1.2; const k = Math.min(3, Math.floor(t / PASS)), u = t - k * PASS;
@@ -195,7 +200,7 @@ export class Mill {
   }
   pose() {
     const a = this.ang, S = this.S, C = this.clip; for (const [o, ax, v] of this.anim) o.rotation[ax] = (a * v) % (2 * PI);
-    this.runLoop(this.chain, a * .8); this.runLoop(this.lugs, a * .8); for (const b of this.belts) this.runBelt(b, a * 2.3); this.rolls.list.forEach(([x, y, z, r, l, v], i) => this.rolls.i.setMatrixAt(i, M4(x, y, z, PI / 2, 0, 0, r, l, r).multiply(M4(0, 0, 0, 0, -(a * v) % (2 * PI), 0)))); this.rolls.i.instanceMatrix.needsUpdate = true;
+    this.runLoop(this.chain, (this.feed || 0) * .8); this.runLoop(this.lugs, (this.feed || 0) * .8); for (const b of this.belts) this.runBelt(b, a * 2.3); this.rolls.list.forEach(([x, y, z, r, l, v], i) => this.rolls.i.setMatrixAt(i, M4(x, y, z, PI / 2, 0, 0, r, l, r).multiply(M4(0, 0, 0, 0, -(a * v) % (2 * PI), 0)))); this.rolls.i.instanceMatrix.needsUpdate = true;
     // engine: crank, rod and piston
     const w = -a * 6.2, E = this.E, py = Math.sin(w) * .2, pxx = Math.cos(w) * .2, rod = .95, cross = E.fx + pxx - Math.sqrt(rod * rod - py * py); this.fly.rotation.z = this.disk.rotation.z = w; this.piston.position.x = cross; this.con.position.set(cross, E.ey, E.z - .20); this.con.rotation.z = Math.atan2(py, E.fx + pxx - cross); this.con.scale.x = rod; this.lever.rotation.x = lerp(.7, -.7, this.pow); this.fire.material.color.setRGB(1, .38 + .10 * Math.sin(this.t * 13), .08 + .05 * Math.sin(this.t * 21)).multiplyScalar(.35 + .65 * this.pow);
     // gang saw frame on its crank
@@ -215,8 +220,8 @@ export class Mill {
           const b = t - i * SLIDE, gone = Math.min(N - 1, Math.floor(t / SLIDE)), left = cl((t - gone * SLIDE - 1.9) / .7) + gone, y = LY + .21, order = i;          // top board leaves first, the rest rise to the same height
           if (b <= 0) { show(it.rough[i], M, XT, LY + S.bz(N - 1) + (Math.max(0, left) - order) * PITCH + (y - LY - S.bz(N - 1)) * 1, LINE); continue; }
           const x = lerp(XT, XS, cl(b / (SLIDE - .1))), inn = x + 1.2 > XP, out = x - 1.2 < XP; if (out) show(it.rough[i], inn ? C.P[0] : M, x, y, LINE); if (inn && b < SLIDE) show(it.smooth[i], out ? C.P[1] : M, x, y, LINE);
-          const c = b - SLIDE; if (c >= 0 && c < 1.6) { const q = this.slot(Math.min(STACK_MAX - 1, Math.max(0, this.boards - (i < (it.done || 0) ? 1 : 0)))), u = ez(cl((c - .35) / .75)), up = 1.72, yy = c < .45 ? lerp(y, up, ez(cl((c - .1) / .35))) : lerp(up, q.y, ez(cl((c - 1.0) / .55))); lz = lerp(LINE, q.z, u); ly = yy; held = true; if (i >= (it.done || 0)) show(it.smooth[i], M, XS, yy, lz); }
-          else if (c >= 1.6 && c < SLIDE) { const q = this.slot(Math.min(STACK_MAX - 1, Math.max(0, this.boards - 1))), u = ez((c - 1.9) / .65); lz = lerp(q.z, LINE, u); ly = lerp(lerp(q.y, 1.75, ez((c - 1.6) / .4)), y + .02, ez((c - 2.3) / .35)); }
+          const c = b - SLIDE; if (c >= 0 && c < 1.6) { const q = this.slot(Math.min(PALLET - 1, Math.max(0, this.boards - (i < (it.done || 0) ? 1 : 0)))), u = ez(cl((c - .35) / .75)), up = 1.72, yy = c < .45 ? lerp(y, up, ez(cl((c - .1) / .35))) : lerp(up, q.y, ez(cl((c - 1.0) / .55))); lz = lerp(LINE, q.z, u); ly = yy; held = true; if (i >= (it.done || 0)) show(it.smooth[i], M, XS, yy, lz); }
+          else if (c >= 1.6 && c < SLIDE) { const q = this.slot(Math.min(PALLET - 1, Math.max(0, this.boards - 1))), u = ez((c - 1.9) / .65); lz = lerp(q.z, LINE, u); ly = lerp(lerp(q.y, 1.75, ez((c - 1.6) / .4)), y + .02, ez((c - 2.3) / .35)); }
         }
       }
     }

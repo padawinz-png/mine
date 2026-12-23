@@ -9,7 +9,9 @@ export function groundH(x, z) {
   return flat * (2.3 * fbm(x / 26, 3.3, z / 26, 3) + .35 * fbm(x / 6, 7.1, z / 6, 2)) + ss(70, 200, r) * (9 + 13 * fbm(x / 70, 8, z / 70, 3));
 }
 export const inShed = (x, z, m = 0) => Math.abs(x - SHED.x) < SHED.w / 2 + m && Math.abs(z - SHED.z) < SHED.d / 2 + m;
-export const inYard = (x, z, m = 0) => x > -16.4 - m && x < -11 && z > -8 - m && z < -1.2 + m;          // the log deck beside the shed
+export const SPOT = { lever: { x: 1.6, z: -3.45 }, deck: { x: -14.2, z: -2.3 }, rack: { x: -18.8, z: -2.7 } };
+const rect = (x, z, a, b, c, d, m) => x > a - m && x < b + m && z > c - m && z < d + m;
+export const inYard = (x, z, m = 0) => rect(x, z, -20.4, -11, -8, -1.2, m) || rect(x, z, 4.6, 12, -4.5, 2.3, m);      // log deck and rack, and the loading bay
 export const onPath = (x, z) => z > SHED.z && z < 34 && Math.abs(x - pathX(z)) < 1.5 + .5 * fbm(x, 2, z, 1);
 export function groundLayer(x, z) {
   if (inShed(x, z, .7) || inYard(x, z, .6 + .5 * fbm(x, 6, z, 1)) || onPath(x, z)) return L.GRAVEL;
