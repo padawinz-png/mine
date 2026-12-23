@@ -1,8 +1,8 @@
 {
- "code": 5,
- "name": "2.1",
- "file": "Mine-2.1.apk",
- "size": 4660869,
- "sha256": "985db37a71748363917c6ae7541c5a8d2514226d2b1b502ac9a3991acb7387b9",
- "notes": "A working sawmill: load a log on the deck, pull the lever, and watch the steam driven machines debark, square, saw, trim, plane and stack it into boards. Trees grow back once with this update."
+ "code": 6,
+ "name": "2.2",
+ "file": "Mine-2.2.apk",
+ "size": 4668153,
+ "sha256": "ac809f2d4e48ebec57f7a86d52f5712497624a6a4bddb059ca31f3e2cb9a44e2",
+ "notes": "Cut fallen trunks at the marked lines, carry logs on your shoulder to the mill or the rack, sell full pallets for money, and buy a chainsaw. The mill stops when the pallet is full."
 }
