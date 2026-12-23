@@ -84,7 +84,13 @@ function animHeld(dt) {          // decides what is in the player's hands and mo
   const on = saw.group.visible && (input.mine || S.autoMine); let cutting = 0;
   rev += ((on ? 1 : 0) - rev) * Math.min(1, dt * 7);
   if (on) { sawT -= dt * S.swing; while (sawT <= 0) { sawT += .1; const r = hit(true); if (r) bite = .22; } } else sawT = 0; bite = Math.max(0, bite - dt); if (bite > 0) cutting = 1; push_ += (cutting - push_) * Math.min(1, dt * 9);
-  if (saw.group.visible) saw.pose(time, dt, rev, push_, b); sawSound(saw.group.visible ? 1 : 0, rev, cutting);
+  frameHands(); if (saw.group.visible) saw.pose(time, dt, rev, push_, b); sawSound(saw.group.visible ? 1 : 0, rev, cutting);
+}
+// on an upright screen the hands are moved in from the right edge, and the axe comes to the middle when it lands
+function frameHands() {
+  if (!upright()) { vmCam.position.set(0, 0, 0); return; }
+  if (shoulder.visible) vmCam.position.set(.07, .03, .10); else if (saw.group.visible) vmCam.position.set(.10, .05, .24);
+  else vmCam.position.set(.17 - .17 * (swingT < 0 ? 0 : key(Math.min(1, swingT), [[0, 0], [.2, 0], [HIT, 1], [.52, 1], [1, 0]])), -.02, .16);
 }
 let told = false, lift = 0, rev = 0, sawT = 0, bite = 0, push_ = 0;
 function animTool(dt) {
@@ -214,13 +220,16 @@ function applyTime(env) {
   if (env) { const tc = u.top.value.clone(), g = tc.getHSL({}); u.top.value.lerp(C(0x8d9096).multiplyScalar(g.l * 1.6), .75); const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matTool.envMap = envRT.texture; if (o) o.dispose(); m.geometry.dispose(); u.top.value.copy(tc); }
 }
 function applySettings() {
-  cam.fov = S.fov; cam.updateProjectionMatrix(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS]) m.wireframe = S.wire; setVolume(S.volume);
+  scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS]) m.wireframe = S.wire; setVolume(S.volume);
   const ms = [0, 1024, 2048][S.shadows]; sun.castShadow = ms > 0; if (ms && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } shadowDirty = true;
   for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass); $('stats').style.display = S.stats ? 'block' : 'none'; $('down').style.display = S.fly ? 'flex' : 'none'; $('lamp').classList.toggle('on', S.lamp); setMarks(); setBoxes(); resize(); store.set('lumber.settings', S);
 }
 function setMarks() { if (marks) { scene.remove(marks); marks.geometry.dispose(); marks.material.dispose(); marks = null; } if (!S.mark) return; const p = []; for (const t of forest.trees) if (!t.bodies) p.push(t.x, t.y + 1.6, t.z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); marks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffc233, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, fog: false })); marks.renderOrder = 5; scene.add(marks); }
 function setBoxes() { if (boxes) { scene.remove(boxes); boxes = null; } if (!S.colliders) return; boxes = new THREE.Group(); for (const b of shed.colliders) boxes.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...b.min), new THREE.Vector3(...b.max)), b.kind === 'wood' ? 0xffaa33 : 0x55ccff)); scene.add(boxes); }
-function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, 2) * S.scale * dynScale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = vmCam.aspect = w / h; cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); if (puff) puff.material.uniforms.H.value = h * pr / (2 * Math.tan(S.fov * Math.PI / 360)); }
+// the setting is the view angle across the short side of a wide screen; an upright screen sees further up and down so that it isn't too narrow
+const upright = () => innerHeight > innerWidth, viewFov = () => upright() ? Math.atan(Math.tan(S.fov * Math.PI / 360) * 1.42) * 360 / Math.PI : S.fov;
+function resize() { cam.fov = viewFov(); vmCam.fov = upright() ? 62 : 44;
+  const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, 2) * S.scale * dynScale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = vmCam.aspect = w / h; cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); if (puff) puff.material.uniforms.H.value = h * pr / (2 * Math.tan(cam.fov * Math.PI / 360)); }
 
 // ---------- frame
 const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, millShadow = 0;
@@ -253,7 +262,7 @@ function loop(t) {
 function setupInput() {
   const stick = $('stick'), nub = $('nub'); let sid = null, sx = 0, sy = 0; const look = new Map(), LS = () => .0046 * S.sens * (S.fov / 62);
   const turn = (dx, dy) => { P.yaw -= dx * LS(); P.pitch = clamp(P.pitch - dy * LS() * (S.invert ? -1 : 1), -1.5, 1.5); };
-  const area = $('touch'); area.addEventListener('pointerdown', e => { initAudio(); if (e.pointerType === 'mouse') { look.set(e.pointerId, [e.clientX, e.clientY]); if (e.button === 0 && document.pointerLockElement) input.mine = true; return; } if (e.clientX < innerWidth * .42 && sid === null) { sid = e.pointerId; sx = e.clientX; sy = e.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('on'); } else look.set(e.pointerId, [e.clientX, e.clientY]); });
+  const area = $('touch'); area.addEventListener('pointerdown', e => { initAudio(); if (e.pointerType === 'mouse') { look.set(e.pointerId, [e.clientX, e.clientY]); if (e.button === 0 && document.pointerLockElement) input.mine = true; return; } if ((upright() ? e.clientX < innerWidth * .5 && e.clientY > innerHeight * .5 : e.clientX < innerWidth * .42) && sid === null) { sid = e.pointerId; sx = e.clientX; sy = e.clientY; stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; stick.classList.add('on'); } else look.set(e.pointerId, [e.clientX, e.clientY]); });
   const pm = e => { if (e.pointerId === sid) { let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = 52; if (l > m) { dx *= m / l; dy *= m / l; } nub.style.transform = `translate(${dx}px,${dy}px)`; const v = Math.min(1, l / m), k = v < .12 ? 0 : v / (l || 1); input.mx = (e.clientX - sx) * k; input.my = -(e.clientY - sy) * k; return; } const q = look.get(e.pointerId); if (q) { turn(e.clientX - q[0], e.clientY - q[1]); q[0] = e.clientX; q[1] = e.clientY; } };
   const pu = e => { if (e.pointerId === sid) { sid = null; input.mx = input.my = 0; nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; } look.delete(e.pointerId); if (e.pointerType === 'mouse') input.mine = false; };
   addEventListener('pointermove', pm); addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('contextmenu', e => e.preventDefault());
@@ -263,7 +272,7 @@ function setupInput() {
   const stop = () => { input.mx = input.my = 0; input.mine = input.jump = input.down = false; input.keys = {}; }; document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); save(); suspend(true); } else suspend(false); }); addEventListener('blur', stop);
   window.onAppPause = () => { stop(); save(); paused = true; suspend(true); }; window.onAppResume = () => { paused = false; suspend(false); };
 }
-function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
+function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET; $('pal').classList.toggle('full', mill.boards >= PALLET); $('palt').textContent = mill.boards >= PALLET ? 'Pallet full' : 'Pallet'; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
 let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 3, inv, yard: yard.save(), pal: mill.pal ? mill.pal.n : 0, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }

@@ -10,7 +10,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 
 | | Phone | Keyboard (browser testing) |
 |---|---|---|
-| Move | drag on the left side | WASD |
+| Move | drag on the lower left | WASD |
 | Look | drag on the right side | drag with the mouse |
 | Chop | hold CHOP (drag on it to aim) | E |
 | Pick up, put down, load, start, sell, buy | button that appears when you are close | R (second button: T) |
