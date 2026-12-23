@@ -1,8 +1,8 @@
 {
- "code": 8,
- "name": "2.3",
- "file": "Mine-2.3.apk",
- "size": 4668917,
- "sha256": "baee379a331a3a29c2331c43f7f9713324ecd78d25b5f4f55b639d39085c20e7",
- "notes": "The game now runs upright on your phone, with new places for the buttons, counters and debug menu. The pallet counter turns red when the pallet is full."
+ "code": 9,
+ "name": "2.4",
+ "file": "Mine-2.4.apk",
+ "size": 4669145,
+ "sha256": "9b2566d90c72f31affd2bab6f8494b1654b96ecca62e4ec2870600e87c83be0f",
+ "notes": "A pallet now holds 40 boards, and you can change the size in Debug, Sawmill. A big sign shows when the pallet is full and the mill stops."
 }
