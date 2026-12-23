@@ -1,8 +1,8 @@
 {
- "code": 4,
- "name": "2.0",
- "file": "Mine-2.0.apk",
- "size": 4650105,
- "sha256": "f764c2744dc77f8111f5a19ae1583f5bba26f08181ecd97fa3154a8629f5b7bf",
- "notes": "The mine is gone. You are now a lumberjack: chop trees piece by piece, cut them into logs, and sharpen your axe at the workbench in the new open sawmill shed."
+ "code": 5,
+ "name": "2.1",
+ "file": "Mine-2.1.apk",
+ "size": 4660869,
+ "sha256": "985db37a71748363917c6ae7541c5a8d2514226d2b1b502ac9a3991acb7387b9",
+ "notes": "A working sawmill: load a log on the deck, pull the lever, and watch the steam driven machines debark, square, saw, trim, plane and stack it into boards. Trees grow back once with this update."
 }
