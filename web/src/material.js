@@ -56,11 +56,16 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
  reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.||lay==29.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
     if (leafy) s.fragmentShader = [
-      ['uniform sampler2DArray tAlb,tNrm;', 'uniform sampler2DArray tAlb,tNrm,tFol;'],
-      [' if(lay==0.||', ` bool fol=lay>39.5; vec2 px=vec2(length(dFdx(vAuv)),length(dFdy(vAuv)))*512.; float ml=max(0.,log2(max(px.x,px.y)+1e-6)); vec4 F=texture(tFol,vec3(vAuv,max(0.,lay-40.)));
- vec3 gn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fa=F.a*(1.+.28*ml)*smoothstep(.04,.30,abs(dot(gn,normalize(vViewPosition)))); fa=(fa-.45)/max(fwidth(fa),1e-3)+.5; if(fol&&fa<.5) discard;
- if(fol){ tA=F.rgb; tN=vec3(.5,.5,.72); }\n if(lay==0.||`],
+      ['uniform sampler2DArray tAlb,tNrm;', 'uniform sampler2DArray tAlb,tNrm,tFol; bool fol;'], ['vec3 tA=texture(tAlb,vec3(vAuv,lay)).rgb; vec3 tN=texture(tNrm,vec3(vAuv,lay)).rgb;', 'vec3 tA,tN;'],
+      [' if(lay==0.||', ` fol=lay>39.5; if(fol){ vec2 px=vec2(length(dFdx(vAuv)),length(dFdy(vAuv)))*512.; float ml=max(0.,log2(max(px.x,px.y)+1e-6)); vec4 F=texture(tFol,vec3(vAuv,lay-40.));
+ vec3 gn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))); float fa=F.a*(1.+.28*ml)*smoothstep(.04,.30,abs(dot(gn,normalize(vViewPosition)))); fa=(fa-.45)/max(fwidth(fa),1e-3)+.5; if(fa<.5) discard; tA=F.rgb; tN=vec3(.5,.5,.72); }
+ else { tA=texture(tAlb,vec3(vAuv,lay)).rgb; tN=texture(tNrm,vec3(vAuv,lay)).rgb; }\n if(lay==0.||`],
       ['#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n if(fol) normal=normalize(vNormal);'],      // lit as part of a round crown, whichever side is seen
+      ['{\n vec3 mN;', 'if(!fol){\n vec3 mN;'],
+      ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
+void leafLight(const in IncidentLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in PhysicalMaterial m,inout ReflectedLight r){ if(fol) r.directDiffuse+=saturate(dot(n,l.direction))*l.color*BRDF_Lambert(m.diffuseColor); else RE_Direct_Physical(l,p,n,v,c,m,r); }
+#undef RE_Direct
+#define RE_Direct leafLight`],      // leaves do not shine
       ['#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if(fol){ material.specularColor*=.2; material.specularF90=.08; }'], ['((lay==13.||', '((fol||lay==13.||']].reduce(swap, s.fragmentShader);
     if (gloss) for (const [a, b] of [
       [' diffuseColor.rgb*=tA*vDat.z;', ' if(lay>31.5){ tN=vec3(.5,.5,lay==32.?.30:lay==33.?.06:lay==34.?.10:lay==35.?.85:lay==36.?.12:.55); tA=lay==33.?vec3(3.6,4.2,4.8):vec3(1.); }\n diffuseColor.rgb*=tA*vDat.z;'],

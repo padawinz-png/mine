@@ -6,7 +6,7 @@ import { LOG } from './yard.js';
 import { squares } from './squares.js';
 import { fbm, n3, ss, hash, rng } from './noise.js';
 import { buildGeo, M4 } from './props.js';
-import { trunk, tier, roots, barkLight, barkTint } from './foliage.js';
+import { trunk, tier, shade, roots, barkLight, barkTint } from './foliage.js';
 export const CX = .085, CY = .115, Y0 = -.35;
 export const SPECIES = [{ name: 'pine', bark: L.BARK, leaf: L.PINE, wood: L.WOOD, cone: true, R: .036, taper: .80, flare: .42, H: [6.5, 17.5] }, { name: 'birch', bark: L.BIRCH, leaf: L.LEAVES, wood: L.WOOD, R: .025, taper: .72, flare: .22, H: [6.2, 13.5] },
   { name: 'oak', bark: L.OBARK, leaf: L.OLEAF, wood: L.OWOOD, R: .038, taper: .70, flare: .50, H: [7.5, 13] }, { name: 'larch', bark: L.LBARK, leaf: L.LNEEDLE, wood: L.LWOOD, cone: true, R: .031, taper: .80, flare: .34, H: [8, 17] }];
@@ -18,8 +18,8 @@ const VARIANTS = [];
 export function tierList(sp) { if (sp === 2) return [[3.9, 1.5], [5.0, 2.05], [6.1, 2.25], [7.2, 1.95], [8.3, 1.35]].map(([y, r]) => ({ y, r, h: r })); if (sp === 3) return [...Array(8)].map((_, i) => ({ y: 2.9 + i * .84, r: 1.6 - i * .165, h: 1.5 - i * .02 })); return sp === 0 ? [...Array(8)].map((_, i) => ({ y: 3.05 + i * .82, r: 1.95 - i * .205, h: 1.85 - i * .05 })) : [[3.9, 1.05], [4.9, 1.45], [5.9, 1.6], [6.9, 1.5], [7.9, 1.25], [8.9, .95]].map(([y, r]) => ({ y, r, h: r })); }
 for (let sp = 0; sp < SPECIES.length; sp++) for (let v = 0; v < 2; v++) VARIANTS.push({ sp, seed: 60 + sp * 10 + v });
 export const pieceBuf = G => buildGeo(G.p, G.n, G.u, G.d);
-// the whole tree at three levels of detail, and each tier of branches by itself for trees that are being cut
-function makeVariant(v) { const S = SPECIES[v.sp], list = tierList(v.sp), make = d => { const T = trunk(v.sp, S, radius, d, v.seed), tiers = list.map((_, i) => tier(v.sp, S, radius, list, i, d, v.seed)); for (const q of tiers) T.take(q); return [pieceBuf(T), tiers]; }, [full, tiers] = make(0); v.full = full; v.tiers = tiers.map(pieceBuf); v.low = make(1)[0]; v.far = make(2)[0]; v.roots = roots(v.sp, v.seed); }
+// the whole tree at four levels of detail, and each tier of branches by itself for trees that are being cut
+function makeVariant(v) { const S = SPECIES[v.sp], list = tierList(v.sp), make = d => { const T = trunk(v.sp, S, radius, d, v.seed), tiers = list.map((_, i) => tier(v.sp, S, radius, list, i, d, v.seed)); for (const q of tiers) T.take(q); return [pieceBuf(T), tiers]; }, [full, t0] = make(0), [near, t1] = make(1); v.close = [near, full]; v.tiers = [t1, t0].map(q => q.map(pieceBuf)); v.low = make(2)[0]; v.far = make(3)[0]; v.shade = pieceBuf(shade(v.sp, S, radius, v.seed)); v.roots = roots(v.sp, v.seed); }
 
 // ---- one tree
 let NEXT = 0;
@@ -73,7 +73,7 @@ export class Forest {
     for (let i = 0; i < 90000 && this.trees.length < COUNT; i++) { if (this.trees.length === FIRST) gap = 1.2;      // the first ones stay where saved games know them, the rest fill the gaps
       const a = Z() * 6.283, r = 11 + 88 * Math.sqrt(Z()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 4) < 13 || inShed(x, z, 3.5) || plantYard(x, z, 3) || (z > -4 && z < 40 && Math.abs(x - pathX(z)) < 3) || fbm(x / 20, 5, z / 20, 2) < (gap > 1.5 ? -.36 : -.46)) continue; const sp = fbm(x / 24 + 50, 5, z / 24, 2) > .12 || Z() < .12 ? 1 : 0, t = new Tree(x, z, sp, 10, Z() * 6.283, sp * 2 + (Z() < .5 ? 0 : 1)); size(t); if (near(x, z, t.R)) { NEXT--; continue; } this.trees.push(t); put(t); }
     this.convert(); this.clearRoad(cells, put, size, Z);
-    this.chunks = []; VARIANTS.forEach((v, i) => { for (const list of squares(this.trees.filter(t => t.vi === i && !t.gone), 25)) { const m = new THREE.InstancedMesh(v.full, this.leafy, list.length), low = new THREE.InstancedMesh(v.low, this.leafy, list.length), tiny = new THREE.InstancedMesh(v.far, this.leafy, list.length); low.instanceMatrix = tiny.instanceMatrix = m.instanceMatrix; list.forEach((t, k) => { t.slot = k; t.inst = m; m.setMatrixAt(k, this.base(t)); }); for (const o of [m, low, tiny]) { o.customDepthMaterial = this.depth; o.castShadow = o.receiveShadow = true; o.computeBoundingSphere(); o.visible = o === m; this.scene.add(o); } this.chunks.push({ lod: [m, low, tiny], at: 0, x: list.reduce((s, t) => s + t.x, 0) / list.length, z: list.reduce((s, t) => s + t.z, 0) / list.length }); } });
+    this.chunks = []; VARIANTS.forEach((v, i) => { for (const list of squares(this.trees.filter(t => t.vi === i && !t.gone), 25)) { const m = new THREE.InstancedMesh(v.close[0], this.leafy, list.length), low = new THREE.InstancedMesh(v.low, this.leafy, list.length), tiny = new THREE.InstancedMesh(v.far, this.leafy, list.length); low.instanceMatrix = tiny.instanceMatrix = m.instanceMatrix; list.forEach((t, k) => { t.slot = k; t.inst = m; m.setMatrixAt(k, this.base(t)); }); for (const o of [m, low, tiny]) { o.customDepthMaterial = this.depth; o.castShadow = o.receiveShadow = true; o.matrixAutoUpdate = false; o.computeBoundingSphere(); o.visible = o === m; this.scene.add(o); } this.chunks.push({ v, lod: [m, low, tiny], at: 0, x: list.reduce((s, t) => s + t.x, 0) / list.length, z: list.reduce((s, t) => s + t.z, 0) / list.length }); } });
   }
   // groves of oak and larch among the pines and birches. Trees already cut in an older save stay what they were.
   convert() { this.trees.forEach((t, i) => { if (i >= 5) this.kind(t, i); }); }
@@ -90,14 +90,22 @@ export class Forest {
     }
   }
   // squares of forest further away use simpler and simpler models
-  detail(p, q = 2) { const [n, f] = [[13, 27], [20, 41], [28, 56]][q]; let any = false; for (const c of this.chunks) { const d = Math.hypot(c.x - p.x, c.z - p.z), at = d > (c.at > 1 ? f - 4 : f) ? 2 : d > (c.at > 0 ? n - 3 : n) ? 1 : 0; if (at !== c.at) { c.lod[c.at].visible = false; c.lod[at].visible = true; c.at = at; any = true; } } return any; }
+  detail(p, q = 1) {
+    const [n, f] = [[10, 22], [16, 34], [28, 56]][q], fine = q > 1; let any = false; if (fine !== !!this.fine) { this.fine = fine; for (const c of this.chunks) c.lod[0].geometry = c.v.close[fine ? 1 : 0]; any = true; }
+    for (const c of this.chunks) {
+      const d = Math.hypot(c.x - p.x, c.z - p.z), at = d > (c.at > 1 ? f - 4 : f) ? 2 : d > (c.at > 0 ? n - 3 : n) ? 1 : 0; if (at !== c.at) { c.lod[c.at].visible = false; c.lod[at].visible = true; c.at = at; any = true; }
+      c.lod[at].renderOrder = -200 + Math.min(150, Math.round(d / 4));      // the nearest first, so that what they hide is not painted
+    } return any;
+  }
+  // shadows are drawn from models of their own. on: just before the shadows, off: when the frame is done
+  shade(on) { if (on === !!this.shading) return; this.shading = on; for (const c of this.chunks) { const m = c.lod[c.at]; if (on) { m.userData.g = m.geometry; m.geometry = c.v.shade; } else m.geometry = m.userData.g; } }
   base(t) { return M4(t.x, t.y, t.z, 0, t.yaw, 0, t.H / 10 * t.w, t.H / 10, t.H / 10 * t.w); }
   activate(t) {
     if (t.bodies) return; t.field(); const m = t.inst; m.setMatrixAt(t.slot, new THREE.Matrix4().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; t.bodies = []; this.active.push(t); const b = this.body(t, 0, t.M - 1, 'stand', tierList(t.sp).map((_, i) => i)); b.g.position.set(t.x, t.y, t.z); b.g.quaternion.setFromAxisAngle(UP, t.yaw);
   }
   body(t, lo, hi, state, tiers) {
     const b = { t, lo, hi, state, g: new THREE.Group(), tiers: [], parts: [], lines: [], time: 0 }; for (let c = lo - 1; c < hi + 1; c += SPAN) { const e = Math.min(hi + 1, c + SPAN), m = new THREE.Mesh(t.mesh(lo, hi, c, e), this.mat); m.castShadow = m.receiveShadow = true; b.g.add(m); b.parts.push({ m, c, e }); } const s = t.H / 10, L_ = tierList(t.sp);
-    for (const i of tiers) { const m = new THREE.Mesh(VARIANTS[t.vi].tiers[i], this.leafy); m.customDepthMaterial = this.depth; m.scale.set(s * t.w, s, s * t.w); m.castShadow = m.receiveShadow = true; b.g.add(m); b.tiers.push({ i, m, y: L_[i].y * s, r: L_[i].r * s * t.w, h: L_[i].h * s, hp: 2 }); } this.scene.add(b.g); t.bodies.push(b); return b;
+    for (const i of tiers) { const m = new THREE.Mesh(VARIANTS[t.vi].tiers[this.fine ? 1 : 0][i], this.leafy); m.customDepthMaterial = this.depth; m.scale.set(s * t.w, s, s * t.w); m.castShadow = m.receiveShadow = true; b.g.add(m); b.tiers.push({ i, m, y: L_[i].y * s, r: L_[i].r * s * t.w, h: L_[i].h * s, hp: 2 }); } this.scene.add(b.g); t.bodies.push(b); return b;
   }
   remove(b) { this.scene.remove(b.g); this.unmark(b); for (const p of b.parts) p.m.geometry.dispose(); b.t.bodies.splice(b.t.bodies.indexOf(b), 1); }
   // nearest wood along a ray: {t, tree, body, local point, local direction, tier}
