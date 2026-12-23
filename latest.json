@@ -1,8 +1,8 @@
 {
- "code": 3,
- "name": "1.2",
- "file": "Mine-1.2.apk",
- "size": 3523949,
- "sha256": "33d03165e3958e394f0379d696b181b421854d648186253f036403b2dd406c3f",
- "notes": "First playable version: dig the mountain, mine coal, gold and gems, and test everything from the debug menu."
+ "code": 4,
+ "name": "2.0",
+ "file": "Mine-2.0.apk",
+ "size": 4650105,
+ "sha256": "f764c2744dc77f8111f5a19ae1583f5bba26f08181ecd97fa3154a8629f5b7bf",
+ "notes": "The mine is gone. You are now a lumberjack: chop trees piece by piece, cut them into logs, and sharpen your axe at the workbench in the new open sawmill shed."
 }
