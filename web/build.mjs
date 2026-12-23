@@ -2,5 +2,5 @@
 import { build } from 'esbuild'; import { mkdirSync, copyFileSync, writeFileSync, readFileSync } from 'fs'; import { dirname, join } from 'path'; import { fileURLToPath } from 'url';
 const W = dirname(fileURLToPath(import.meta.url)), O = join(W, '../android/app/src/main/assets'); mkdirSync(O, { recursive: true });
 for (const f of ['index.html', 'assets/albedo.jpg', 'assets/normal.jpg']) copyFileSync(join(W, f), join(O, f.split('/').pop()));
-await build({ entryPoints: [join(W, 'src/main.js')], bundle: true, minify: true, format: 'iife', target: 'chrome80', outfile: join(O, 'game.js'), banner: { js: `window.ASSETS={albedo:"albedo.jpg",normal:"normal.jpg",tool:${readFileSync(join(W, 'assets/tool.json'), 'utf8')}};` } });
+await build({ entryPoints: [join(W, 'src/main.js')], bundle: true, minify: true, format: 'iife', target: 'chrome80', outfile: join(O, 'game.js'), banner: { js: `window.ASSETS={albedo:"albedo.jpg",normal:"normal.jpg",tool:${readFileSync(join(W, 'assets/tool.json'), 'utf8')},grip:"${readFileSync(join(W, 'assets/grip.bin'), 'base64')}",open:"${readFileSync(join(W, 'assets/open.bin'), 'base64')}"};` } });
 console.log('built');

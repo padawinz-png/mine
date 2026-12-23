@@ -111,16 +111,12 @@ ro=np.floor(yy*6);X=xx*7+(ro%2)*.5+.1*np.sin(ro*5);k=np.floor(X)%7;v=(yy*6)%1;r_
 c=ramp(.35+.5*g+.55*(o-.3),'3b2f26','6b5a4a','94836f','b3a48f')*(.22+.78*gp)[...,None];mo=ss(.15,.4,fbm(3,3,5,183))*.5;c=c*(1-mo[...,None])+mo[...,None]*c*np.array([.8,1.1,.55]);add('shingle',c,v*.9+gp*.5+g*.25,7,.93)
 # 19 sharpened steel
 s=fbm(4,110,4,191,.6);add('blade',ramp(.62+.4*s+.2*fbm(5,5,4,192),'8d949b','c3c9cf','eef1f4'),s*.12,3,.34+.08*s)
-# 20 work glove: pale yellow split leather with creases and dirt
-e,_,o,_=cells(900,201,.02);n=fbm(4,4,7,202,.62);f=fbm(90,90,3,203);d=ss(.08,.42,fbm(3,3,6,204,.6))
-c=ramp(.55+.45*n+.12*f+.12*(o-.5),'8a5f24','bd8b3c','dcae5c','ecc880')*(.93+.07*ss(0,.010,e))[...,None];add('suede',c*(1-.42*d[...,None])+.42*d[...,None]*rgb('4a3520'),ss(0,.014,e)*.09+n*.5+f*.16,4,.88)
-# 21 work glove: heavy striped canvas
-w=np.sin(xx*2*np.pi*72)*np.sin(yy*2*np.pi*72);n=fbm(5,5,6,211,.6);t=(xx*4)%1;s1=((t<.26)|((t>.36)&(t<.42))).astype(float)
-c=(ramp(.5+.5*n,'9d9380','c9bfa8','e0d8c4')*(1-s1[...,None])+s1[...,None]*ramp(.5+.6*n,'1b3350','2c5580','4a779f'))*(.88+.16*w)[...,None];add('canvas',c,w*.3+n*.5,4,.95)
-# 22 black rubber
-n=fbm(5,5,6,221,.6);f=fbm(80,80,3,222);add('rubber',ramp(.45+.5*n+.2*f,'141414','262625','3b3a37'),n*.4+f*.2,3,.68+.1*n)
-# 23 cuff lining: rough grey felt
-n=fbm(6,6,6,231,.62);f=fbm(100,100,2,232);add('felt',ramp(.5+.5*n+.25*f,'4c463d','6f675b','8f8676'),f*.4+n*.4,4,.98)
+# 20 to 23 work glove, in neutral colours that the model tints: mesh weave, moulded rubber, fine leather, orange rubber
+def grey(t,lo=.45,hi=1.): return (lo+(hi-lo)*np.clip(t,0,1))[...,None]*np.array([1.,1.,1.02])
+a=np.sin(2*np.pi*48*(xx+yy));b=np.sin(2*np.pi*48*(xx-yy));h=np.clip(a*b,0,1);n=fbm(5,5,5,351);add('gmesh',grey(.72-.45*h+.15*n),-h*.5+n*.1,5,.80)
+f=fbm(100,100,2,371);n=fbm(4,4,5,372);rub=(grey(.72+.25*n+.08*f,.5),f*.05+n*.12,3,.48+.08*n);add('grubber',*rub)
+e,_,o,_=cells(5200,301,.006);n=fbm(4,4,7,302,.6);add('gleather',grey(.62+.34*n+.10*(o-.5)),ss(0,.006,e)*.10+n*.45,4,.58+.12*n)
+add('gorange',rub[0]*np.array([1.,.56,.17]),*rub[1:])
 os.makedirs(OUT,exist_ok=True)
 A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(6)],0)
 NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(6)],0)

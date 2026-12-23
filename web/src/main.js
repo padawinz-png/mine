@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { L, SPOT, SHED, EDGE, groundH, groundLayer, inShed, pathX } from './world.js';
-import { Forest, radius } from './trees.js';
+import { Forest } from './trees.js';
+import { makeHands } from './hands.js';
 import { Mill } from './mill.js';
 import { Yard, PALLET, BOARD_PRICE, RACK_MAX } from './yard.js';
 import { buildSaw } from './saw.js';
@@ -43,7 +44,7 @@ async function init() {
   mat = makeMaterial(); matGrass = makeMaterial({ side: THREE.DoubleSide }, { wind: true }); matDS = makeMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); matTool = makeMaterial({ fog: false, envMapIntensity: 1 });
   let t0 = performance.now(); setLoad(.35, 'Shaping the valley'); await tick(); scene.add(buildGround(mat));
   setLoad(.55, 'Growing the forest'); await tick(); forest = new Forest(scene, matDS, { leaves, thud, settled() { shadowDirty = true; }, cut: cutDone, scrap(c, sp) { chips([c.x, c.y, c.z], [0, .4, 0], L.WOOD, 14, .8); chips([c.x, c.y, c.z], [0, .4, 0], sp ? L.BIRCH : L.BARK, 8, .8); shadowDirty = true; saveSoon(); } });
-  try { if (saved.v >= 2) forest.load(saved.trees, saved.v < 3); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
+  try { if (saved.v >= 2) forest.load(saved.trees, saved.v); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
   setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); shed.colliders.push(...mill.colliders); scene.add(mill.group); setupYard(); plants = buildPlants(mat, matGrass, forest.trees); scene.add(plants.group);
   log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.trees.length + ' trees');
   sky = buildSky(); scene.add(sky);
@@ -63,17 +64,17 @@ const pivot = new THREE.Vector3(0.37, -.31, -.62); let swingT = -1, struck = fal
 function buildTool() {
   const a = window.ASSETS.tool, n = a.length / 6, p = new Float32Array(n * 3), u = new Float32Array(n * 2), d = new Float32Array(n * 3), no = new Float32Array(n * 3), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
   for (let i = 0; i < n; i++) { p.set([a[i * 6] - pivot.x, a[i * 6 + 1] - pivot.y, a[i * 6 + 2] - pivot.z], i * 3); u.set([a[i * 6 + 3], a[i * 6 + 4]], i * 2); d.set([a[i * 6 + 5], 1, 1], i * 3); }
-  for (let i = 0; i < n; i += 3) { A.fromArray(p, i * 3); B.fromArray(p, i * 3 + 3).sub(A); C.fromArray(p, i * 3 + 6).sub(A); B.cross(C).normalize(); for (let k = 0; k < 3; k++) B.toArray(no, (i + k) * 3); const t = d[i * 3] === L.CLOTH ? 1.15 : d[i * 3] >= L.SUEDE ? 1 : .9 + Math.random() * .2; for (let k = 0; k < 3; k++) d[(i + k) * 3 + 2] = t; }
+  for (let i = 0; i < n; i += 3) { A.fromArray(p, i * 3); B.fromArray(p, i * 3 + 3).sub(A); C.fromArray(p, i * 3 + 6).sub(A); B.cross(C).normalize(); for (let k = 0; k < 3; k++) B.toArray(no, (i + k) * 3); const t = .9 + Math.random() * .2; for (let k = 0; k < 3; k++) d[(i + k) * 3 + 2] = t; }
   tool = new THREE.Mesh(buildGeo(p, no, u, d), matTool); tool.frustumCulled = false; tool.rotation.order = 'YXZ'; vm.add(tool);
 }
 const key = (t, K) => { for (let i = 1; i < K.length; i++) if (t <= K[i][0]) { let q = (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); q = K[i][2] === 'in' ? q * q * q : q * q * (3 - 2 * q); return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * q; } return K[K.length - 1][1]; };
-const HIT = .42;
-// the glove and sleeve on their own, for holding a log or the chainsaw
-function handGeo() { const g = tool.geometry, p = [], n = [], u = [], d = [], a = g.attributes; for (let i = 0; i < a.position.count; i += 3) { const l = a.adat.getX(i); if (l < L.SUEDE && l !== L.CLOTH) continue; for (let k = i; k < i + 3; k++) { p.push(a.position.getX(k), a.position.getY(k), a.position.getZ(k)); n.push(a.normal.getX(k), a.normal.getY(k), a.normal.getZ(k)); u.push(a.auv.getX(k), a.auv.getY(k)); d.push(a.adat.getX(k), 1, a.adat.getZ(k)); } }
-  const c = [-.02, .10, -.055]; for (let i = 0; i < p.length; i++) p[i] -= c[i % 3]; return buildGeo(p, n, u, d); }
+const HIT = .42, GRIP = { x: -.03, y: .05, z: -.02 };        // keeps the glove in view
 function buildHands() {
-  hands = handGeo(); saw = buildSaw(matTool, o => makeMaterial({ fog: false, side: THREE.DoubleSide, ...o }), hands); vm.add(saw.group); shoulder = new THREE.Group(); shoulder.logs = mill.S.bark.map(g => { const m = new THREE.Mesh(g, matTool); m.rotation.y = Math.PI / 2; m.scale.setScalar(.62); m.frustumCulled = false; shoulder.add(m); return m; });
-  const h = new THREE.Mesh(hands, matTool); h.frustumCulled = false; h.position.set(-.165, -.135, -.34); h.rotation.set(.9, .5, .5); h.scale.setScalar(.9); shoulder.add(h); vm.add(shoulder);
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), H = makeHands(matTool); hands = H;
+  tool.add(H.mesh('grip', V(.95193, .28256, -.11828), V(0, -.38614, -.92244), V(-.30631, .87810, -.36758), V(-.04, .095, -.10)));
+  saw = buildSaw(matTool, o => makeMaterial({ fog: false, side: THREE.DoubleSide, ...o }), H); vm.add(saw.group);
+  shoulder = new THREE.Group(); shoulder.logs = mill.S.bark.map(g => { const m = new THREE.Mesh(g, matTool); m.rotation.y = Math.PI / 2; m.scale.setScalar(.62); m.frustumCulled = false; shoulder.add(m); return m; });
+  const x = V(-.97, -.22, 0).normalize(), z = V(0, 0, -1); shoulder.add(H.mesh('open', x, z.clone().cross(x), z, V(0, 0, -.38))); vm.add(shoulder);
 }
 const busy = () => inv.carry !== null || !!(yard && yard.push);
 function animHeld(dt) {          // decides what is in the player's hands and moves it
@@ -101,7 +102,7 @@ function animTool(dt) {
     const t = Math.min(1, swingT); rx = key(t, [[0, 0], [.26, .16], [HIT, -.30, 'in'], [.52, -.29], [1, 0]]); ry = key(t, [[0, 0], [.26, -.55], [HIT, .10, 'in'], [.52, .09], [1, 0]]); rz = key(t, [[0, 0], [.26, -.30], [HIT, .46, 'in'], [.52, .43], [1, 0]]); tx = key(t, [[0, 0], [.26, .10], [HIT, -.10, 'in'], [.52, -.09], [1, 0]]); tz = key(t, [[0, 0], [.26, .04], [HIT, -.16, 'in'], [.52, -.15], [1, 0]]); ty = key(t, [[0, 0], [.26, .02], [HIT, .12, 'in'], [.52, .12], [1, 0]]);
     if (swingT >= 1) swingT = -1;
   }
-  const b = P.bob; tool.rotation.set(rx + Math.sin(time * 1.3) * .006, ry + Math.sin(b * .5) * .012, rz); tool.position.set(pivot.x + tx + Math.sin(b * .5) * .010, pivot.y + ty - Math.abs(Math.cos(b * .5)) * .012 + Math.sin(time * 1.3) * .003, pivot.z + tz);
+  const b = P.bob; tool.rotation.set(rx + Math.sin(time * 1.3) * .006, ry + Math.sin(b * .5) * .012, rz); tool.position.set(pivot.x + GRIP.x + tx + Math.sin(b * .5) * .010, pivot.y + GRIP.y + ty - Math.abs(Math.cos(b * .5)) * .012 + Math.sin(time * 1.3) * .003, pivot.z + GRIP.z + tz);
 }
 
 // ---------- chopping
@@ -235,7 +236,7 @@ function resize() { cam.fov = viewFov(); vmCam.fov = upright() ? 62 : 44;
 const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, millShadow = 0;
 function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
-  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
+  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P) && (millShadow -= dt) < 0) { millShadow = .08; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + 1.58 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animHeld(dt); animBits(dt);
   const q = cam.position, under = inShed(q.x, q.z, .2) && q.y < 4, lit = under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
@@ -275,7 +276,7 @@ function setupInput() {
 function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; $('boards').textContent = mill.boards + '/' + PALLET.size; const full = mill.boards >= PALLET.size; $('pal').classList.toggle('full', full); $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
-let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 3, inv, yard: yard.save(), pal: mill.pal ? mill.pal.n : 0, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
+let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 4, inv, yard: yard.save(), pal: mill.pal ? mill.pal.n : 0, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
 
 export const api = {
   S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, yard: () => yard, loadLog, toggleMill, swapTool, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,

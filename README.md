@@ -22,6 +22,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `web/src/world.js` the shape of the valley and where the shed and path are
 - `web/src/trees.js` the forest: chopping (voxel distance field, surface nets), falling and splitting
 - `web/src/yard.js` carried logs, log rack, pallets and the truck
+- `web/src/hands.js` the gloved hands (models made by `tools/glove`)
 - `web/src/saw.js` the chainsaw
 - `web/src/mill.js` the sawmill machines, their animations and the log's way through them
 - `web/src/props.js` sawmill shed, workbench, grass, far mountains, sky
