@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { L, SHED, EDGE, groundH, groundLayer, inShed, pathX } from './world.js';
 import { Forest, radius } from './trees.js';
+import { Mill, SPOTS, LOG_COST } from './mill.js';
 import { makeMaterial, loadTextures, shared } from './material.js';
 import { buildShed, buildPlants, buildGround, buildSky, buildGeo } from './props.js';
-import { initAudio, play, ambience, setVolume, suspend } from './audio.js';
+import { initAudio, play, ambience, setVolume, suspend, machines } from './audio.js';
 import { initDebug } from './debug.js';
 import { ss } from './noise.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const native = window.Android || null;
-export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false };
+export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, autoLoad: false };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { log('Save failed: ' + e.message); return false; } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 export const logs = []; export function log(m) { logs.push(new Date().toTimeString().slice(0, 8) + '  ' + m); if (logs.length > 200) logs.shift(); }
 window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.lineno || '?'))); window.addEventListener('unhandledrejection', e => log('ERROR ' + (e.reason && e.reason.message || e.reason)));
@@ -17,13 +18,13 @@ window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.linen
 store.del('mine.save'); store.del('mine.settings');      // left over from the mining version
 const S = { ...DEFAULTS, ...(store.get('lumber.settings') || {}) };
 const saved = store.get('lumber.save') || {};
-const inv = { wood: 0, felled: 0, hits: 0, axe: 1, ...(saved.inv || {}) };
-export const COST = [0, 10, 25, 50];                        // wood needed for axe level 2, 3, 4
-const START = [2.2, 0, 7.6, .13, .02];
+const inv = { wood: 0, felled: 0, hits: 0, axe: 1, sawn: 0, ...(saved.inv || {}) };
+export const COST = [null, ['wood', 10], ['boards', 10], ['boards', 25]];       // price of axe level 2, 3, 4
+const START = [.6, 0, 5.2, .06, .02];
 const P = { x: START[0], y: 0, z: START[2], vx: 0, vy: 0, vz: 0, yaw: START[3], pitch: START[4], ground: false, bob: 0, step: 0 };
-if (Array.isArray(saved.pos) && saved.pos.length === 5 && saved.pos.every(Number.isFinite)) [P.x, P.y, P.z, P.yaw, P.pitch] = saved.pos;
+if (saved.v >= 2 && Array.isArray(saved.pos) && saved.pos.length === 5 && saved.pos.every(Number.isFinite)) [P.x, P.y, P.z, P.yaw, P.pitch] = saved.pos;
 
-let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matTool, shed, plants, pm, envRT, marks, boxes;
+let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matTool, shed, mill, plants, pm, envRT, marks, boxes;
 let ready = false, paused = false, time = 0, shadowDirty = true, lastShadow = new THREE.Vector3(1e9), sunVis = 1, dynScale = 1;
 const input = { mx: 0, my: 0, mine: false, jump: false, up: false, down: false, keys: {} };
 
@@ -32,7 +33,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 async function init() {
   const canvas = $('c');
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.autoClear = false; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.localClippingEnabled = true; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); log('Graphics context lost, reloading'); save(); setTimeout(() => location.reload(), 300); });
   scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xa9bfd6, 30, 620); cam = new THREE.PerspectiveCamera(S.fov, 1, .06, 1000); cam.rotation.order = 'YXZ';
   vm = new THREE.Scene(); vmCam = new THREE.PerspectiveCamera(44, 1, .02, 10);
@@ -40,8 +41,8 @@ async function init() {
   mat = makeMaterial(); matGrass = makeMaterial({ side: THREE.DoubleSide }, { wind: true }); matDS = makeMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); matTool = makeMaterial({ fog: false, envMapIntensity: 1 });
   let t0 = performance.now(); setLoad(.35, 'Shaping the valley'); await tick(); scene.add(buildGround(mat));
   setLoad(.55, 'Growing the forest'); await tick(); forest = new Forest(scene, matDS, { leaves, thud, settled() { shadowDirty = true; }, collect });
-  try { forest.load(saved.trees); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
-  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); plants = buildPlants(mat, matGrass, forest.trees); scene.add(plants.group);
+  try { if (saved.v >= 2) forest.load(saved.trees); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
+  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); shed.colliders.push(...mill.colliders); scene.add(mill.group); try { mill.restore(saved.mill); mill.take(0); } catch (e) { log('ERROR Saved sawmill could not be read: ' + e.message); } plants = buildPlants(mat, matGrass, forest.trees); scene.add(plants.group);
   log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.trees.length + ' trees');
   sky = buildSky(); scene.add(sky);
   sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target);
@@ -49,7 +50,7 @@ async function init() {
   vSun = new THREE.DirectionalLight(0xffffff, 3); vHemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); vLamp = new THREE.PointLight(0xffe2b8, 0, 6, 1); vLamp.position.set(0, .15, .1); vm.add(vSun, vSun.target, vHemi, vLamp);
   buildTool(); buildParticles(); pm = new THREE.PMREMGenerator(renderer); applyTime(true); applySettings();
   addEventListener('resize', resize); resize(); setupInput(); hud();
-  window.__game = { S, P, inv, forest, scene, cam, vmCam, renderer, input, THREE, hit, step, render, api, shed, tool: () => tool, setTool(t) { swingT = t; struck = false; }, stats };
+  window.__game = { S, P, inv, forest, mill, scene, cam, vmCam, renderer, input, THREE, hit, step, render, api, shed, tool: () => tool, setTool(t) { swingT = t; struck = false; }, stats };
   setLoad(.97, 'Sharpening the axe'); await tick(); renderer.compile(scene, cam); step(1 / 60); render();
   initDebug(api); ready = true; $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 700); log('Ready. Version ' + api.version());
   requestAnimationFrame(loop);
@@ -99,7 +100,19 @@ function hit() {
 function leaves(c, r, sp, n = 26) { const l = sp ? L.LEAVES : L.PINE; for (let i = 0; i < n; i++) chips([c.x + rnd(r * .7), c.y + rnd(r * .5), c.z + rnd(r * .7)], [0, .3, 0], l, 1, .8); }
 function thud(c, t, b) { play('thud'); const d = Math.hypot(c.x - P.x, c.z - P.z); shake.t = Math.max(shake.t, 4.5 * Math.max(.15, 1 - d / 30)); for (let y = 1; y < t.H; y += 1.1) { const p = new THREE.Vector3(0, y, 0).applyMatrix4(b.g.matrixWorld); dust([p.x, groundH(p.x, p.z) + .1, p.z], [rnd(1), .3, rnd(1)], 3, 2.2); } if (S.vibrate && native) try { native.vibrate(90); } catch { } shadowDirty = true; saveSoon(); }
 function collect(n) { inv.wood += n; float('+' + n + ' wood', 'wood'); play('pick'); hud(); saveSoon(); shadowDirty = true; }
-function sharpen() { const c = COST[inv.axe]; if (!c) return; if (inv.wood < c) { float('Need ' + c + ' wood', 'wood'); play('click'); return; } inv.wood -= c; inv.axe++; play('sharpen'); float('Axe level ' + inv.axe, 'big'); hud(); save(); }
+const has = k => k === 'boards' ? mill.boards : inv.wood, pay = (k, n) => { if (k === 'boards') mill.take(n); else inv.wood -= n; };
+function sharpen() { const c = COST[inv.axe]; if (!c) return; if (has(c[0]) < c[1]) { float('Need ' + c[1] + ' ' + c[0], 'wood'); play('click'); return; } pay(...c); inv.axe++; play('sharpen'); float('Axe level ' + inv.axe, 'big'); hud(); save(); }
+
+// ---------- the sawmill
+const far = (x = P.x) => 1 / (1 + Math.hypot(Math.max(0, Math.abs(P.x - x) - 1), P.z + 6.7) * .16), millEvents = { chips, dust, dirty() { shadowDirty = true; }, play(k) { if (!ready || Math.hypot(P.x, P.z) < 35) play(k); }, smoke(p) { puffs.push({ x: p.x, y: p.y, z: p.z, vx: .35 + rnd(.15), vy: 1.0 + Math.random() * .3, vz: rnd(.2), s: .5, t: 0, l: 3.4, g: 1.1 }); while (puffs.length > 90) puffs.shift(); }, board() { inv.sawn++; hud(); saveSoon(); shadowDirty = true; } };
+function loadLog(free) { if (!free && inv.wood < LOG_COST) { float('Need ' + LOG_COST + ' wood', 'wood'); play('click'); return; } if (!mill.load()) { float('The log deck is full', 'wood'); play('click'); return; } if (!free) inv.wood -= LOG_COST; if (!mill.on) float('Start the mill at the lever', 'wood'); hud(); saveSoon(); }
+function toggleMill() { mill.setOn(!mill.on); hud(); saveSoon(); }
+const USES = {
+  bench: { at: () => shed.bench, r: 2.6, run: sharpen, text: () => { const c = COST[inv.axe]; return c ? ['Sharpen axe to level ' + (inv.axe + 1), c[1] + ' ' + c[0], has(c[0]) >= c[1]] : ['Axe is as sharp as it gets', '', false]; } },
+  lever: { at: () => SPOTS.lever, r: 2.2, run: toggleMill, text: () => [mill.on ? 'Stop the sawmill' : 'Start the sawmill', '', true] },
+  deck: { at: () => SPOTS.deck, r: 3.4, run: () => loadLog(false), text: () => ['Load a log', LOG_COST + ' wood', inv.wood >= LOG_COST && mill.queued() < 4] },
+};
+const useNow = () => { if (spot) USES[spot].run(); };
 
 // ---------- debris
 const pools = {}, bits = []; let puff, puffs = [];
@@ -115,7 +128,7 @@ const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), pp = new THREE.Vect
 function animBits(dt) {
   const c = {}; for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t -= dt; if (b.t <= 0) { bits.splice(i, 1); continue; } if (b.lf) { b.vy = Math.max(-1.3, b.vy - 4 * dt); b.vx += Math.sin(time * 3 + b.w) * dt * 1.5; } else b.vy -= 9.8 * dt; const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt, nz = b.z + b.vz * dt; if (ny - b.s * .5 < groundH(nx, nz)) { b.vx *= .45; b.vz *= .45; b.vy = Math.abs(b.vy) > .8 ? -b.vy * .3 : 0; b.w *= .4; } else { b.x = nx; b.y = ny; b.z = nz; b.r += b.w * dt; } }
   for (const l in pools) pools[l].count = 0; for (const b of bits) { const m = pools[b.l], i = m.count; if (i >= 150) continue; m.setMatrixAt(i, mm.compose(pp.set(b.x, b.y, b.z), qq.setFromAxisAngle(ax, b.r), sv.setScalar(b.s * Math.min(1, b.t * 3)))); m.count++; } for (const l in pools) if (pools[l].count) pools[l].instanceMatrix.needsUpdate = true;
-  const q = puff.geometry.attributes.position, a = puff.geometry.attributes.a; puffs = puffs.filter(d => (d.t += dt) < d.l); puffs.forEach((d, i) => { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vx *= 1 - 1.5 * dt; d.vz *= 1 - 1.5 * dt; q.setXYZ(i, d.x, d.y, d.z); a.setXY(i, d.s * (1 + d.t * 2.2), .26 * (1 - d.t / d.l)); }); puff.geometry.setDrawRange(0, puffs.length); q.needsUpdate = a.needsUpdate = true;
+  const q = puff.geometry.attributes.position, a = puff.geometry.attributes.a; puffs = puffs.filter(d => (d.t += dt) < d.l); puffs.forEach((d, i) => { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vx *= 1 - 1.5 * dt; d.vz *= 1 - 1.5 * dt; q.setXYZ(i, d.x, d.y, d.z); a.setXY(i, d.s * (1 + d.t * (d.g || 2.2)), (d.g ? .34 : .26) * (1 - d.t / d.l)); }); puff.geometry.setDrawRange(0, puffs.length); q.needsUpdate = a.needsUpdate = true;
 }
 
 // ---------- player
@@ -137,7 +150,7 @@ function move(dt) {
   }
   const r = Math.hypot(P.x, P.z); if (r > EDGE) { P.x *= EDGE / r; P.z *= EDGE / r; } if (!Number.isFinite(P.x + P.y + P.z)) { log('Position was lost, returned to the start'); teleport('start'); }
 }
-function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-1.6, 0, -4.6, .25, -.3], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
+function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [-12.35, 0, -1.6, .35, -.15], lever: [1.6, 0, -2.6, 0, -.2], stacker: [11.2, 0, -5.4, 1.2, -.25], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
 
 // ---------- time of day
 const C = h => new THREE.Color(h), mixC = (a, b, t) => C(a).lerp(C(b), t), sunDir = new THREE.Vector3();
@@ -159,10 +172,10 @@ function setBoxes() { if (boxes) { scene.remove(boxes); boxes = null; } if (!S.c
 function resize() { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, 2) * S.scale * dynScale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); cam.aspect = vmCam.aspect = w / h; cam.updateProjectionMatrix(); vmCam.updateProjectionMatrix(); if (puff) puff.material.uniforms.H.value = h * pr / (2 * Math.tan(S.fov * Math.PI / 360)); }
 
 // ---------- frame
-const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, atBench = false;
+const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, spot = null, millShadow = 0;
 function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
-  move(dt); if (forest.update(dt, P)) shadowDirty = true; shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
+  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .12; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + 1.58 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animTool(dt); animBits(dt);
   const q = cam.position, under = inShed(q.x, q.z, .2) && q.y < 4, lit = under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
@@ -171,7 +184,7 @@ function step(dt) {
   let bl = null, bd = 1e9; for (const l of shed.lamps) { const d = l.distanceToSquared(q); if (d < bd) { bd = d; bl = l; } } lantern.position.set(bl.x, bl.y - .02, bl.z + .02); lantern.intensity = bd < 900 ? (4.5 + 4 * dark) * (1 + .08 * Math.sin(time * 11) + .06 * Math.sin(time * 17.3)) * ss(30, 14, Math.sqrt(bd)) : 0;
   shared.uDay.value = hemi.intensity; const inv_ = cam.matrixWorld.clone().invert(); vSun.position.copy(sunDir).transformDirection(inv_).multiplyScalar(5); vSun.intensity = sun.intensity * sunVis * .7; const am = under ? .72 : 1; vHemi.intensity = hemi.intensity * am; vHemi.position.set(0, 1, 0).transformDirection(inv_); matTool.envMapIntensity = .5 * am; vLamp.intensity = (S.lamp ? 1.9 * dark * S.lampPower : 0) + .5 * ss(5, 1, Math.sqrt(bd)) + (S.fullbright ? 1 : 0);
   puff.material.uniforms.col.value.setRGB(.62, .57, .50).multiplyScalar(.10 + .75 * Math.max(.1, ss(5, 9, S.tod) * ss(20, 17, S.tod)) + (S.lamp ? .22 * dark : 0));
-  sky.position.copy(q); const nb = Math.hypot(P.x - shed.bench.x, P.z - shed.bench.z) < 2.6; if (nb !== atBench) { atBench = nb; hud(); }
+  sky.position.copy(q); let nb = null; for (const k in USES) { const a = USES[k].at(); if (Math.hypot(P.x - a.x, P.z - a.z) < USES[k].r) nb = k; } if (nb !== spot) { spot = nb; hud(); }
 }
 function render() {
   const q = cam.position; if (sun.castShadow && (shadowDirty || lastShadow.distanceToSquared(q) > 4)) { lastShadow.copy(q); cam.getWorldDirection(D); const cx = q.x + D.x * 9, cz = q.z + D.z * 9; sun.target.position.set(cx, q.y, cz); sun.position.set(cx, q.y, cz).addScaledVector(sunDir, 75); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
@@ -194,20 +207,20 @@ function setupInput() {
   const pu = e => { if (e.pointerId === sid) { sid = null; input.mx = input.my = 0; nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; } look.delete(e.pointerId); if (e.pointerType === 'mouse') input.mine = false; };
   addEventListener('pointermove', pm); addEventListener('pointerup', pu); addEventListener('pointercancel', pu); addEventListener('contextmenu', e => e.preventDefault());
   const hold = (id, on, off) => { const b = $(id), ids = new Set(); b.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); ids.add(e.pointerId); look.set(e.pointerId, [e.clientX, e.clientY]); b.classList.add('press'); on(); }); const u = e => { if (ids.delete(e.pointerId) && !ids.size) { b.classList.remove('press'); off && off(); } }; addEventListener('pointerup', u); addEventListener('pointercancel', u); };
-  hold('mine', () => { input.mine = true; queued = true; }, () => input.mine = false); hold('jump', () => input.jump = true, () => input.jump = false); hold('down', () => input.down = true, () => input.down = false); hold('use', sharpen); hold('lamp', () => { S.lamp = !S.lamp; applySettings(); play('click'); });
-  addEventListener('keydown', e => { input.keys[e.code] = true; if (e.code === 'KeyF') { S.lamp = !S.lamp; applySettings(); } if (e.code === 'KeyE') input.mine = true; if (e.code === 'KeyR' && atBench) sharpen(); }); addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyE') input.mine = false; });
+  hold('mine', () => { input.mine = true; queued = true; }, () => input.mine = false); hold('jump', () => input.jump = true, () => input.jump = false); hold('down', () => input.down = true, () => input.down = false); hold('use', useNow); hold('lamp', () => { S.lamp = !S.lamp; applySettings(); play('click'); });
+  addEventListener('keydown', e => { input.keys[e.code] = true; if (e.code === 'KeyF') { S.lamp = !S.lamp; applySettings(); } if (e.code === 'KeyE') input.mine = true; if (e.code === 'KeyR' ) useNow(); }); addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'KeyE') input.mine = false; });
   const stop = () => { input.mx = input.my = 0; input.mine = input.jump = input.down = false; input.keys = {}; }; document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); save(); suspend(true); } else suspend(false); }); addEventListener('blur', stop);
   window.onAppPause = () => { stop(); save(); paused = true; suspend(true); }; window.onAppResume = () => { paused = false; suspend(false); };
 }
-function hud() { $('wood').textContent = inv.wood; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; shed.rack.count = Math.min(91, inv.wood); const c = COST[inv.axe]; $('use').style.display = atBench ? 'flex' : 'none'; $('uset').textContent = c ? 'Sharpen axe to level ' + (inv.axe + 1) : 'Axe is as sharp as it gets'; $('usec').textContent = c ? c + ' wood' : ''; $('use').classList.toggle('no', !c || inv.wood < c); }
+function hud() { $('wood').textContent = inv.wood; $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; shed.rack.count = Math.min(91, inv.wood); $('boards').textContent = mill.boards; $('use').style.display = spot ? 'flex' : 'none'; if (spot) { const [a, b, ok] = USES[spot].text(); $('uset').textContent = a; $('usec').textContent = b; $('use').classList.toggle('no', !ok); } }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
-let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 1, inv, trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
+let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 2, inv, mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
 
 export const api = {
-  S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,
+  S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, loadLog, toggleMill, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,
   version: () => { try { return native ? native.version() : (window.BUILD || 'dev'); } catch { return 'dev'; } },
-  give(n) { inv.wood = Math.max(0, inv.wood + n); hud(); save(); }, clearInv() { inv.wood = inv.felled = inv.hits = 0; hud(); save(); }, setAxe(n) { inv.axe = n; hud(); save(); },
+  give(n) { inv.wood = Math.max(0, inv.wood + n); hud(); save(); }, clearInv() { inv.wood = inv.felled = inv.hits = 0; mill.take(1e9); hud(); save(); }, giveBoards(n) { mill.take(-n); hud(); save(); shadowDirty = true; }, setAxe(n) { inv.axe = n; hud(); save(); },
   fell(n) { const l = forest.near(P, n); l.forEach((t, i) => setTimeout(() => { forest.fell(t, P); inv.felled++; play('crack'); shadowDirty = true; hud(); }, i * 180)); saveSoon(); },
   regrow() { forest.regrow(); shadowDirty = true; setMarks(); save(); }, resetAll() { noSave = true; store.del('lumber.save'); store.del('lumber.settings'); location.reload(); },
   resetSettings() { Object.assign(S, DEFAULTS); applyTime(true); applySettings(); },

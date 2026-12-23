@@ -39,7 +39,7 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay; varying vec2 v
  normal=normalize(T*sc*mN.x+B*sc*mN.y+normal*mN.z); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>`)
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
- reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.)?.26:.07); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
+ reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
   };
   m.customProgramCacheKey = () => 'mine' + wind; return m;
 }

@@ -13,7 +13,7 @@ export function initDebug(g) {
   const sync = () => syncs.forEach(f => f());
 
   tab('Player', p => {
-    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Forest', () => go('forest')]]);
+    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Forest', () => go('forest')]]);
     toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
   tab('Chopping', p => {
@@ -22,6 +22,11 @@ export function initDebug(g) {
     btns(p, 'Axe level', [1, 2, 3, 4].map(n => [String(n), () => g.setAxe(n)]));
     btns(p, 'Wood', [['+10', () => g.give(10)], ['+100', () => g.give(100)], ['Clear counts', () => g.clearInv()]]);
     btns(p, 'Forest', [['Regrow all trees', () => g.regrow(), true]]);
+  });
+  tab('Sawmill', p => {
+    btns(p, 'Mill', [['Start or stop', () => g.toggleMill()], ['Load a free log', () => g.loadLog(true)], ['Clear the line', () => g.mill().clear(), true]]);
+    slider(p, 'Machine speed', 'millSpeed', .1, 6, .1, v => v.toFixed(1) + 'x'); toggle(p, 'Keep loading free logs', 'autoLoad');
+    btns(p, 'Boards', [['+10', () => g.giveBoards(10)], ['+50', () => g.giveBoards(50)]]);
   });
   tab('World', p => {
     const hh = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };

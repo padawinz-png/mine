@@ -1,7 +1,7 @@
 // Trees that can be chopped piece by piece. An untouched tree is one instance of a shared model. The first hit
 // swaps it for its own small distance field, which is chipped, falls over, and splits into logs.
 import * as THREE from 'three';
-import { L, groundH, groundLayer, inShed, onPath, SHED, EDGE } from './world.js';
+import { L, groundH, groundLayer, inShed, inYard, onPath, SHED, EDGE } from './world.js';
 import { squares } from './squares.js';
 import { fbm, n3, ss, hash, rng } from './noise.js';
 import { Geo, buildGeo, M4 } from './props.js';
@@ -69,8 +69,8 @@ export class Forest {
     VARIANTS.forEach(makeVariant); const R = rng(2024), grid = new Map(), cell = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4);
     const clear = (x, z, d) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const t of grid.get(cell(x + a * 4, z + b * 4)) || []) if (Math.hypot(t.x - x, t.z - z) < d) return false; return true; };
     const add = (x, z, sp, H) => { const t = new Tree(x, z, sp, H, R() * 6.283, sp * 2 + (R() < .5 ? 0 : 1)); this.trees.push(t); const k = cell(x, z); grid.set(k, [...(grid.get(k) || []), t]); };
-    add(-6.5, 3.5, 0, 9.5); add(7.2, 2.2, 1, 8.5); add(-9.5, -.5, 0, 11); add(9.6, 6.5, 0, 10); add(-5.2, 10.5, 1, 9);      // a few right by the start
-    for (let i = 0; i < 9000 && this.trees.length < 420; i++) { const a = R() * 6.283, r = 13 + 86 * Math.sqrt(R()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 4) < 14.5 || inShed(x, z, 3.5) || (z > 0 && z < 36 && Math.abs(x - 1.6 * Math.sin((z + 4) * .13)) < 3.2) || fbm(x / 20, 5, z / 20, 2) < -.20 || !clear(x, z, 3.1)) continue; const sp = fbm(x / 24 + 50, 5, z / 24, 2) > .12 || R() < .08 ? 1 : 0, h = SPECIES[sp].H; add(x, z, sp, h[0] + (h[1] - h[0]) * R()); }
+    add(-9.5, 5.5, 0, 9.5); add(7.2, 2.2, 1, 8.5); add(-13, 3.2, 0, 11); add(9.6, 6.5, 0, 10); add(-5.2, 10.5, 1, 9);      // a few right by the start
+    for (let i = 0; i < 9000 && this.trees.length < 420; i++) { const a = R() * 6.283, r = 13 + 86 * Math.sqrt(R()), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.hypot(x, z + 4) < 14.5 || inShed(x, z, 3.5) || inYard(x, z, 3) || (z > 0 && z < 36 && Math.abs(x - 1.6 * Math.sin((z + 4) * .13)) < 3.2) || fbm(x / 20, 5, z / 20, 2) < -.20 || !clear(x, z, 3.1)) continue; const sp = fbm(x / 24 + 50, 5, z / 24, 2) > .12 || R() < .08 ? 1 : 0, h = SPECIES[sp].H; add(x, z, sp, h[0] + (h[1] - h[0]) * R()); }
     VARIANTS.forEach((v, i) => { for (const list of squares(this.trees.filter(t => t.vi === i), 34)) { const m = new THREE.InstancedMesh(v.full, this.mat, list.length); list.forEach((t, k) => { t.slot = k; t.inst = m; m.setMatrixAt(k, this.base(t)); }); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.scene.add(m); } });
   }
   base(t) { return M4(t.x, t.y, t.z, 0, t.yaw, 0, t.H / 10); }

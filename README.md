@@ -1,6 +1,6 @@
 # Lumberjack
 
-A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece: cut a notch until the trunk gives way, then cut the fallen trunk into logs to collect the wood. Spend the wood at the workbench to sharpen the axe.
+A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece: cut a notch until the trunk gives way, then cut the fallen trunk into logs to collect the wood. Load logs onto the deck of the steam driven sawmill, pull the lever, and watch them get debarked, squared, sawn, trimmed, planed and stacked as boards. Wood and boards pay for a sharper axe at the workbench.
 
 **Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
@@ -13,13 +13,14 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 | Move | drag on the left side | WASD |
 | Look | drag on the right side | drag with the mouse |
 | Chop | hold CHOP (drag on it to aim) | E |
-| Sharpen the axe | button at the workbench | R |
+| Load a log, start the mill, sharpen the axe | button that appears when you are close | R |
 | Jump / headlamp | JUMP / LAMP | Space / F |
 
 ## Layout
 
 - `web/src/world.js` the shape of the valley and where the shed and path are
 - `web/src/trees.js` the forest: chopping (voxel distance field, surface nets), falling and splitting
+- `web/src/mill.js` the sawmill machines, their animations and the log's way through them
 - `web/src/props.js` sawmill shed, workbench, grass, far mountains, sky
 - `web/src/material.js` the shared textured material
 - `web/src/main.js` player, chopping, lighting, saving
