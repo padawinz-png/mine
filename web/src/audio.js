@@ -37,6 +37,7 @@ export function play(k) {
   else if (k === 'sharpen') { for (let i = 0; i < 3; i++) setTimeout(() => C && (burst(5200, 3, .5, .28), ping(3400, .05, .35)), i * 300); }
   else if (k === 'wood') { ping(170 * r, .6, .13, 'triangle'); burst(700, 1.5, .5, .08); }
   else if (k === 'swing') burst(700 * r, 1.2, .14, .16);
+  else if (k === 'fire') burst(1800 + 2600 * Math.random(), 1.2, .015 + .05 * Math.random() ** 3, .02 + .05 * Math.random());
   else if (k === 'step') { burst(900 * r, .6, .11, .07); burst(220, .7, .16, .08, 'lowpass'); }
   else if (k === 'thunk') { ping(95 * r, .5, .14, 'triangle'); burst(300, .7, .6, .12, 'lowpass'); }
   else if (k === 'plank') { ping(300 * r, .35, .07, 'triangle'); ping(520 * r, .18, .05, 'triangle'); burst(1500, .8, .35, .05); }

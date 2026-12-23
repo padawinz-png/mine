@@ -2,7 +2,7 @@
 import { squares } from './squares.js';
 import { backdrop } from './foliage.js';
 import * as THREE from 'three';
-import { L, SHED, EDGE, groundH, groundLayer, inShed, inYard, onPath, onRoad, roadAt, roadZ, ROAD } from './world.js';
+import { L, SHED, EDGE, groundH, groundLayer, inShed, inYard, inHut, hutPath, onPath, onRoad, roadAt, roadZ, ROAD } from './world.js';
 import { fbm, ridge, ss, rng, n3 } from './noise.js';
 export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
@@ -78,7 +78,7 @@ export function buildPlants(mat, matGrass, trees, leafy) {
   const g = new THREE.Group(), R = rng(77), P = V3(), Qn = new THREE.Quaternion(), S = V3(), Y = V3(0, 1, 0), M = new THREE.Matrix4();
   const put = (geo, m_, max, gen, shadow) => { const all = []; for (let t = 0; t < max * 14 && all.length < max; t++) { const q = gen(); if (!q) continue; P.set(q.x, groundH(q.x, q.z) - (q.d || .02), q.z); Qn.setFromAxisAngle(Y, R() * 6.283); S.set(q.s * (.85 + R() * .3), q.s, q.s * (.85 + R() * .3)); all.push({ x: q.x, z: q.z, m: M.compose(P, Qn, S).clone() }); }
     return squares(all, 40).map(l => { const m = new THREE.InstancedMesh(geo, m_, l.length); l.forEach((q, i) => m.setMatrixAt(i, q.m)); m.userData.full = l.length; m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); return m; }); };
-  const gr = (lo, hi, want) => () => { const a = R() * 6.283, r = lo + (hi - lo) * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; if (inShed(x, z, .9) || inYard(x, z, .7) || onPath(x, z) || onRoad(x, z, .6) || (want && groundLayer(x, z) !== L.GRASS && R() < .8)) return null; return { x, z, s: .28 + R() * .45 }; };
+  const gr = (lo, hi, want) => () => { const a = R() * 6.283, r = lo + (hi - lo) * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; if (inShed(x, z, .9) || inYard(x, z, .7) || inHut(x, z, .5) || hutPath(x, z) || onPath(x, z) || onRoad(x, z, .6) || (want && groundLayer(x, z) !== L.GRASS && R() < .8)) return null; return { x, z, s: .28 + R() * .45 }; };
   const fern = new Geo(), rf = rng(8); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + rf() * .4, l = .6 + rf() * .35, d = V3(Math.cos(a), 0, Math.sin(a)); fern.strip([V3(0, 0, 0), V3(d.x * l * .35, .42, d.z * l * .35), V3(d.x * l * .8, .48, d.z * l * .8), V3(d.x * l * 1.15, .25, d.z * l * 1.15)], .10, L.PINE, V3(-d.z, .25, d.x), 1.5 + rf() * .5); } for (let i = 0; i < fern.n.length; i += 3) { fern.n[i] *= .4; fern.n[i + 1] = .9; fern.n[i + 2] *= .4; }
   const rock = new Geo(); rock.add(new THREE.DodecahedronGeometry(1, 0), M4(0, .2, 0, 0, 0, 0, 1, .7, .85), L.ROCK, .5, { R, jit: .35, vary: .25 });
   const grass = [...put(tuftGeo(L.GRASS, 2), matGrass, 2300, gr(5, 30, 1)), ...put(tuftGeo(L.STRAW, 1), matGrass, 700, gr(6, 34, 1)), ...put(tuftGeo(L.GRASS, 5), matGrass, 1500, gr(28, 80, 1)), ...put(fern.build(), matGrass, 800, () => { const q = gr(16, 85, 0)(); return q && groundLayer(q.x, q.z) === L.FOREST ? { ...q, s: .7 + R() * .7 } : null; })];

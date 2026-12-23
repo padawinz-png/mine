@@ -13,7 +13,7 @@ export function initDebug(g) {
   const sync = () => syncs.forEach(f => f());
 
   tab('Player', p => {
-    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Forest', () => go('forest')]]);
+    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Hut', () => go('hut')], ['Forest', () => go('forest')]]);
     toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
   tab('Chopping', p => {

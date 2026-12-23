@@ -1,6 +1,6 @@
 // Things the player moves by hand: goods on the shoulder, the storage rack, pallets of planks, and the selling bay beside the road.
 import * as THREE from 'three';
-import { L, SPOT, BAY, groundH, onRoad } from './world.js';
+import { L, SPOT, BAY, groundH, onRoad, inHut } from './world.js';
 import { Geo, M4 } from './props.js';
 import { rng } from './noise.js';
 import { Pile } from './pile.js';
@@ -108,10 +108,10 @@ export class Yard {
   load(q, version) {
     if (!q) return; const ok = o => o.slice(1).every(Number.isFinite); this.rack = (Array.isArray(q.rack) ? q.rack.map(s => [0, s ? 1 : 0]) : unpack(q.rack)).slice(0, RACK_MAX); this.fillRack();
     this.bunk = unpack(q.bunk).filter(g => !flat(g[0])).slice(0, BUNK_MAX); this.drawBunk(); this.bpal.list = unpack(q.bay).filter(g => flat(g[0])); this.fill(this.bpal);
-    for (const o of q.loose || []) if (ok(o)) { const l = typeof o[0] === 'string' ? unpack(o[0]) : [[0, o[0] ? 1 : 0]]; if (l.length) this.drop({ k: l[0][0], sp: l.map(g => g[1]) }, o[1], o[2], o[3]); }
-    for (const o of q.pallets || []) if (ok(o)) { const p = this.pallet(unpack(o[0])); this.pallets.push(this.put(p, ...(version < 5 ? this.free(o[1], o[2]) : [o[1], o[2]]), o[3])); }
+    for (const o of q.loose || []) if (ok(o)) { const l = typeof o[0] === 'string' ? unpack(o[0]) : [[0, o[0] ? 1 : 0]]; if (l.length) this.drop({ k: l[0][0], sp: l.map(g => g[1]) }, o[1], version < 6 && inHut(o[1], o[2], .9) ? 3.6 : o[2], o[3]); }
+    for (const o of q.pallets || []) if (ok(o)) { const p = this.pallet(unpack(o[0])); this.pallets.push(this.put(p, ...(version < 6 ? this.free(o[1], o[2], version) : [o[1], o[2]]), o[3])); }
   }
   // pallets left in an older game where the bay is now are set down beside it
-  free(x, z) { const inThe = (a, b) => Math.abs(x - a.x) < 2.9 && Math.abs(z - a.z) < b; return inThe(BAY.pal, 2.2) || inThe(BAY.bunk, 2.8) || inThe(SPOT.call, 1.6) || onRoad(x, z, 1) ? [x, 2.2] : [x, z]; }
+  free(x, z, version) { if (inHut(x, z, 1.4)) return [x, 3]; if (version > 4) return [x, z]; const inThe = (a, b) => Math.abs(x - a.x) < 2.9 && Math.abs(z - a.z) < b; return inThe(BAY.pal, 2.2) || inThe(BAY.bunk, 2.8) || inThe(SPOT.call, 1.6) || onRoad(x, z, 1) ? [x, 2.2] : [x, z]; }
 }
 const WHITE = new THREE.Color(1, 1, 1), COL = new THREE.Color();

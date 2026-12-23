@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { L, SPOT, BAY, SHED, EDGE, groundH, groundLayer, inShed, pathX } from './world.js';
+import { L, SPOT, BAY, SHED, EDGE, groundH, groundLayer, inShed, pathX, HUT } from './world.js';
 import { Forest, SPECIES } from './trees.js';
 import { makeHands } from './hands.js';
 import { Mill } from './mill.js';
 import { Yard, PALLET, RACK_MAX, BUNK_MAX, ARMFUL } from './yard.js';
 import { MACHINES, ALL, KINDS, WOODS, LOG_K, PLANK, ROUGH, nameOf, cap, flat, worth, makeOrder, goodOrder, unpack, pack } from './goods.js';
 import { buildDesk, initOffice } from './office.js';
+import { buildHut } from './hut.js';
 import { buildSaw } from './saw.js';
 import { makeMaterial, leafDepth, loadTextures, shared } from './material.js';
 import { buildShed, buildPlants, buildGround, buildSky, buildGeo } from './props.js';
@@ -31,7 +32,7 @@ const START = [.6, 0, 5.2, .06, .02];
 const P = { x: START[0], y: 0, z: START[2], vx: 0, vy: 0, vz: 0, yaw: START[3], pitch: START[4], ground: false, bob: 0, step: 0 };
 if (saved.v >= 2 && Array.isArray(saved.pos) && saved.pos.length === 5 && saved.pos.every(Number.isFinite)) [P.x, P.y, P.z, P.yaw, P.pitch] = saved.pos;
 
-let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matLeaf, matTool, shed, mill, yard, hands, saw, shoulder, plants, office, pm, envRT, marks, boxes;
+let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matLeaf, matTool, shed, hut, mill, yard, hands, saw, shoulder, plants, office, pm, envRT, marks, boxes;
 let ready = false, paused = false, time = 0, shadowDirty = true, lastShadow = new THREE.Vector3(1e9), sunVis = 1, dynScale = 1;
 const input = { mx: 0, my: 0, mine: false, jump: false, up: false, down: false, keys: {} };
 
@@ -49,7 +50,7 @@ async function init() {
   let t0 = performance.now(); setLoad(.35, 'Shaping the valley'); await tick(); scene.add(buildGround(mat));
   setLoad(.55, 'Growing the forest'); await tick(); forest = new Forest(scene, matDS, matLeaf, leafDepth(), { leaves, thud, settled() { shadowDirty = true; }, cut: cutDone, scrap(c, sp) { chips([c.x, c.y, c.z], [0, .4, 0], SPECIES[sp].wood, 14, .8); chips([c.x, c.y, c.z], [0, .4, 0], SPECIES[sp].bark, 8, .8); shadowDirty = true; saveSoon(); } });
   try { if (saved.v >= 2) forest.load(saved.trees, saved.v); } catch (e) { log('ERROR Saved trees could not be read: ' + e.message); }
-  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); mill.solids = shed.colliders; scene.add(mill.group, buildDesk(mat, shed.colliders)); setupYard(); plants = buildPlants(mat, matGrass, forest.trees, matLeaf); scene.add(plants.group);
+  setLoad(.75, 'Building the sawmill shed'); await tick(); shed = buildShed(mat, matDS); scene.add(shed.group); mill = new Mill(mat, matDS, o => makeMaterial({ side: THREE.DoubleSide, ...o }), millEvents); mill.solids = shed.colliders; hut = buildHut(matDS, shed.colliders); shed.lamps.push(hut.lamp); scene.add(hut.group, mill.group, buildDesk(mat, shed.colliders)); setupYard(); plants = buildPlants(mat, matGrass, forest.trees, matLeaf); scene.add(plants.group);
   log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.left() + ' trees left');
   sky = buildSky(); sky.renderOrder = 1000; scene.add(sky);      // last, so that only the sky that shows is painted
  
@@ -249,7 +250,7 @@ function move(dt) {
   }
   const r = Math.hypot(P.x, P.z); if (r > EDGE) { P.x *= EDGE / r; P.z *= EDGE / r; } if (!Number.isFinite(P.x + P.y + P.z)) { log('Position was lost, returned to the start'); teleport('start'); }
 }
-function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], bay: [10.6, 0, 3.6, 3.14, -.05], office: [SPOT.pc.x - 1.0, 0, SPOT.pc.z, -1.57, -.25], truck: [3.6, 0, 6.4, -2.1, .02], lever: [1.6, 0, -2.6, 0, -.2], stacker: [11.2, 0, -5.4, 1.2, -.25], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
+function teleport(w) { const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], bay: [10.6, 0, 3.6, 3.14, -.05], office: [SPOT.pc.x - 1.0, 0, SPOT.pc.z, -1.57, -.25], truck: [3.6, 0, 6.4, -2.1, .02], hut: [HUT.x + 1.9, 0, HUT.door, 1.35, -.12], lever: [1.6, 0, -2.6, 0, -.2], stacker: [11.2, 0, -5.4, 1.2, -.25], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
 
 // ---------- time of day
 const C = h => new THREE.Color(h), mixC = (a, b, t) => C(a).lerp(C(b), t), sunDir = new THREE.Vector3();
@@ -288,10 +289,10 @@ function step(dt) {
   move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P, S.treeQ)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && P.x * P.x + P.z * P.z < 2500 && (millShadow -= dt) < 0) { millShadow = .15; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P, S.truckSpeed) && (millShadow -= dt) < 0) { millShadow = .1; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + 1.58 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animHeld(dt); animBits(dt);
-  const q = cam.position, under = inShed(q.x, q.z, .2) && q.y < 4, lit = under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
+  hut.update(dt, P, millEvents.smoke, play); const q = cam.position, home = hut.inside(q.x, q.z), under = home || inShed(q.x, q.z, .2) && q.y < 4, lit = home ? .1 : under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
   const dark = 1 - ss(4, 8, S.tod) * ss(20.5, 17.5, S.tod); renderer.toneMappingExposure = 1.02;
   cam.getWorldDirection(D); const na = S.lamp ? aim(5) : null; near += (clamp((na ? na.t : 5) / 3.6, .16, 1) - near) * Math.min(1, dt * 9); lamp.position.set(q.x, q.y + .12, q.z); lamp.target.position.set(q.x + D.x * 5, q.y + D.y * 5, q.z + D.z * 5); lamp.intensity = S.lamp ? 9.5 * S.lampPower * (.06 + .94 * dark) * near : 0;
-  let bl = null, bd = 1e9; for (const l of shed.lamps) { const d = l.distanceToSquared(q); if (d < bd) { bd = d; bl = l; } } lantern.position.set(bl.x, bl.y - .02, bl.z + .02); lantern.intensity = bd < 900 ? (4.5 + 4 * dark) * (1 + .08 * Math.sin(time * 11) + .06 * Math.sin(time * 17.3)) * ss(30, 14, Math.sqrt(bd)) : 0;
+  let bl = null, bd = 1e9; for (const l of shed.lamps) { const d = l.distanceToSquared(q); if (d < bd) { bd = d; bl = l; } } lantern.position.set(bl.x, bl.y - .02, bl.z + .02); lantern.distance = bl.fire ? 6.5 : 11; lantern.intensity = bd < 900 ? (bl.fire ? 7 : 4.5 + 4 * dark) * (1 + .08 * Math.sin(time * 11) + .06 * Math.sin(time * 17.3)) * ss(30, 14, Math.sqrt(bd)) : 0;
   shared.uDay.value = hemi.intensity; const inv_ = cam.matrixWorld.clone().invert(); vSun.position.copy(sunDir).transformDirection(inv_).multiplyScalar(5); vSun.intensity = sun.intensity * sunVis * .7; const am = under ? .72 : 1; vHemi.intensity = hemi.intensity * am; vHemi.position.set(0, 1, 0).transformDirection(inv_); matTool.envMapIntensity = .5 * am; vLamp.intensity = (S.lamp ? 1.9 * dark * S.lampPower : 0) + .5 * ss(5, 1, Math.sqrt(bd)) + (S.fullbright ? 1 : 0);
   puff.material.uniforms.col.value.setRGB(.62, .57, .50).multiplyScalar(.10 + .75 * Math.max(.1, ss(5, 9, S.tod) * ss(20, 17, S.tod)) + (S.lamp ? .22 * dark : 0));
   sky.position.copy(q); scan(dt);
@@ -325,7 +326,7 @@ function setupInput() {
 function hud() { $('money').textContent = '$' + inv.money; $('logs').textContent = yard.rack.length; const line = mill.own >= ALL && mill.last === PLANK, out = mill.outs[mill.last < ROUGH ? 0 : mill.last < PLANK ? 1 : 2]; $('pal').style.display = mill.own ? '' : 'none'; $('palt').textContent = line ? 'Pallet' : cap(KINDS[mill.last || 1][1]); $('boards').textContent = line ? mill.boards + '/' + PALLET.size : out.list.length + '/' + out.cap; const full = line ? mill.boards >= PALLET.size : !!mill.blocked, o1 = inv.orders[0]; $('ord').style.display = o1 ? '' : 'none'; if (o1) $('order').textContent = Math.min(o1.n, yard.forOrder(o1).length) + '/' + o1.n; $('pal').classList.toggle('full', full); $('felled').textContent = inv.felled; $('axe').textContent = inv.axe; $('swap').style.display = inv.saw ? 'flex' : 'none'; $('swap').textContent = inv.tool === 'saw' ? 'AXE' : 'SAW'; $('mine').textContent = inv.saw && inv.tool === 'saw' ? 'CUT' : 'CHOP'; scanT = 0; }
 function float(t, k) { const e = document.createElement('div'); e.className = 'float ' + k; e.textContent = t; e.style.marginLeft = rnd(40) + 'px'; $('floats').appendChild(e); setTimeout(() => e.remove(), 1000); }
 let sv_ = 0; function saveSoon() { if (!sv_) sv_ = setTimeout(() => { sv_ = 0; save(); }, 4000); }
-let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 5, inv, yard: yard.save(), pal: mill.pal ? pack(mill.pal.list) : '', mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
+let noSave = false; function save() { if (!ready || noSave) return false; return store.set('lumber.save', { v: 6, inv, yard: yard.save(), pal: mill.pal ? pack(mill.pal.list) : '', mill: mill.save(), trees: forest.save(), pos: [P.x, P.y, P.z, P.yaw, P.pitch] }); }
 
 export const api = {
   S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, yard: () => yard, loadLog, toggleMill, swapTool, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,

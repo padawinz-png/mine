@@ -1,6 +1,6 @@
 # Lumberjack
 
-A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece until it falls. A fallen trunk shows cutting lines one log length apart; cut near a line to get a log, and carry it on your shoulder to the log deck or the rack beside it. Anything can be sold in the selling bay by the road: put it there, ring the bell, and a lumber truck with a crane comes to pick it up. The money pays for a sharper axe and a chainsaw at the workbench, and for the sawmill, which is bought one machine at a time at the computer in the workshop: debarker, head saw, gang saw, trim saw, planer and board stacker. Every machine makes something new to sell. The computer also has special orders that pay more. There are four kinds of trees: pine, birch, oak and larch.
+A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece until it falls. A fallen trunk shows cutting lines one log length apart; cut near a line to get a log, and carry it on your shoulder to the log deck or the rack beside it. Anything can be sold in the selling bay by the road: put it there, ring the bell, and a lumber truck with a crane comes to pick it up. The money pays for a sharper axe and a chainsaw at the workbench, and for the sawmill, which is bought one machine at a time at the computer in the workshop: debarker, head saw, gang saw, trim saw, planer and board stacker. Every machine makes something new to sell. The computer also has special orders that pay more. The lumberjack lives in a small log hut across the yard, with a bed, a fireplace and an iron stove. There are four kinds of trees: pine, birch, oak and larch.
 
 **Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
@@ -29,6 +29,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `web/src/saw.js` the chainsaw
 - `web/src/mill.js` the sawmill machines, their animations and the log's way through them
 - `web/src/props.js` sawmill shed, workbench, grass, far mountains, sky
+- `web/src/hut.js` the log hut and its fire
 - `web/src/material.js` the shared textured material
 - `web/src/main.js` player, chopping, lighting, saving
 - `web/src/debug.js` debug menu and update screen

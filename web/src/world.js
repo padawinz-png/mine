@@ -23,11 +23,15 @@ export const BAY = { bunk: { x: 7.9, z: 7.5 }, pal: { x: 13.0, z: 7.3 }, truck: 
 const rect = (x, z, a, b, c, d, m) => x > a - m && x < b + m && z > c - m && z < d + m;
 const plantYard = (x, z, m) => rect(x, z, -20.4, -11, -8, -1.2, m) || rect(x, z, 4.6, 12, -4.5, 2.3, m);
 export { plantYard };                                           // the yard as it was when the forest was planted; every saved game depends on it
+// the hut where the lumberjack lives: middle, outside size, and where along its east end the door is
+export const HUT = { x: -7.6, z: 6.3, w: 5.6, d: 4.7, door: 6.95 };
+export const inHut = (x, z, m = 0) => rect(x, z, HUT.x - HUT.w / 2, HUT.x + HUT.w / 2 + 1.2, HUT.z - HUT.d / 2, HUT.z + HUT.d / 2, m);
+export const hutPath = (x, z) => x > HUT.x && x < 1 && Math.abs(z - HUT.door) < .65 + .4 * fbm(x, 4, z, 1);
 export const inBay = (x, z, m = 0) => rect(x, z, 4.9, 15.6, -4.5, 10.3, m);
 export const inYard = (x, z, m = 0) => plantYard(x, z, m) || inBay(x, z, m);      // log deck and rack, and the yard down to the road
 export const onRoad = (x, z, m = 0) => roadAt(x, z) < ROAD.half + m;
 export const onPath = (x, z) => z > SHED.z && z < 34 && Math.abs(x - pathX(z)) < 1.5 + .5 * fbm(x, 2, z, 1);
 export function groundLayer(x, z) {
-  if (inShed(x, z, .7) || inYard(x, z, .6 + .5 * fbm(x, 6, z, 1)) || onPath(x, z) || onRoad(x, z, .5 + .5 * fbm(x, 9, z, 1))) return L.GRAVEL;
+  if (inShed(x, z, .7) || inYard(x, z, .6 + .5 * fbm(x, 6, z, 1)) || onPath(x, z) || inHut(x, z, .35) || hutPath(x, z) || onRoad(x, z, .5 + .5 * fbm(x, 9, z, 1))) return L.GRAVEL;
   const n = fbm(x / 9, 4, z / 9, 3); return Math.hypot(x, z + 2) < 21 + n * 9 || n > .24 || Math.hypot(x, z) > 118 ? L.GRASS : L.FOREST;
 }
