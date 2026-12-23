@@ -1,8 +1,8 @@
 {
- "code": 11,
- "name": "2.6",
- "file": "Mine-2.6.apk",
- "size": 5859477,
- "sha256": "780da486deb8e1cd75c451d474ec75d8bcbfa7a28ee51c9c9bf5537ae747495d",
- "notes": "New black mechanic gloves, and a much denser forest with thin, thick, short and tall trees."
+ "code": 12,
+ "name": "2.7",
+ "file": "Mine-2.7.apk",
+ "size": 5859669,
+ "sha256": "6a87a7c127a055b6abf7a5b3f9f2fe5b467ff02c53bdccf0bd0ed09a09d95282",
+ "notes": "The forest now has 3,000 trees. Fixed thick trees that would not fall when you cut them low down."
 }
