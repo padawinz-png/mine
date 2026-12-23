@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+// version.properties holds the one number to raise for each release (see tools/release.sh)
+def ver = new Properties(); rootProject.file('../version.properties').withInputStream { ver.load(it) }
+android {
+    namespace 'com.padawinz.mine'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'com.padawinz.mine'
+        minSdk 26
+        targetSdk 36
+        versionCode ver.code.toInteger()
+        versionName ver.name
+        buildConfigField 'String', 'REPO', '"padawinz-png/mine"'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs { release {
+        // The key is private and never committed. Updates only install when signed with the same key.
+        def ks = System.getenv('MINE_KEYSTORE')
+        if (ks) { storeFile file(ks); storePassword System.getenv('MINE_KEYSTORE_PASSWORD'); keyAlias 'mine'; keyPassword System.getenv('MINE_KEYSTORE_PASSWORD') }
+    } }
+    buildTypes { release { minifyEnabled false; signingConfig System.getenv('MINE_KEYSTORE') ? signingConfigs.release : signingConfigs.debug } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

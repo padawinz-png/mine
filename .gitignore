@@ -1,0 +1,9 @@
+node_modules/
+.gradle/
+build/
+android/app/src/main/assets/
+local.properties
+*.jks
+*.keystore
+*.apk
+__pycache__/

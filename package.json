@@ -1,0 +1,8 @@
+{
+  "name": "mine",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node web/build.mjs" },
+  "dependencies": { "three": "0.185.1" },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
