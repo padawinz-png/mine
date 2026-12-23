@@ -1,8 +1,8 @@
 {
- "code": 6,
- "name": "2.2",
- "file": "Mine-2.2.apk",
- "size": 4668153,
- "sha256": "ac809f2d4e48ebec57f7a86d52f5712497624a6a4bddb059ca31f3e2cb9a44e2",
- "notes": "Cut fallen trunks at the marked lines, carry logs on your shoulder to the mill or the rack, sell full pallets for money, and buy a chainsaw. The mill stops when the pallet is full."
+ "code": 7,
+ "name": "2.2.1",
+ "file": "Mine-2.2.1.apk",
+ "size": 4668333,
+ "sha256": "8c179d835396f46f9bffc539ff39697b5e62492fc40008d83d96515b9498da4b",
+ "notes": "Fixed the log deck: logs roll down right away, even when the mill is off or the pallet is full."
 }
