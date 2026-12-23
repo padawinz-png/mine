@@ -1,8 +1,8 @@
 {
- "code": 14,
- "name": "3.0.1",
- "file": "Mine-3.0.1.apk",
- "size": 7796465,
- "sha256": "0c0270ffbd7ba9dbfcf093d2d90a05548901e50ad93c746a9958ecb56b859edc",
- "notes": "The truck's crane now works by itself. The driver no longer comes out."
+ "code": 15,
+ "name": "3.1",
+ "file": "Mine-3.1.apk",
+ "size": 8556489,
+ "sha256": "dfe06cd5fc5d0ba37ba3ff5850afdec29f73299ca023306e061d659ff3489931",
+ "notes": "New lumber truck: long nose, chrome, front wheels that steer, and a more detailed crane"
 }
