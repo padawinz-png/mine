@@ -2,7 +2,7 @@
 
 A first-person 3D mining game for Android. You start at the timber-framed entrance of a mountain mine and chip the rock away one pickaxe hit at a time. The whole mountain can be dug, and coal, gold and gems are hidden inside.
 
-**Play:** download the APK from the [latest release](https://github.com/padawinz-png/mine/releases/latest) and open it on your phone (Android 8 or newer).
+**Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
 **Update:** in the game, tap **Debug**, then **Update**, then **Update game**.
 
@@ -37,4 +37,4 @@ Without the private signing key the APK is signed with your debug key, so it can
 
 ## Release
 
-Raise `code` and `name` in `version.properties`, commit, then run `tools/release.sh "What changed"`. It needs `MINE_KEYSTORE`, `MINE_KEYSTORE_PASSWORD` and a signed-in `gh`. Release tags must look like `v1.1-b2`, where 2 is `code`, because the in-app updater compares that number.
+Raise `code` and `name` in `version.properties`, commit, then run `tools/release.sh "What changed"`. It needs `MINE_KEYSTORE` and `MINE_KEYSTORE_PASSWORD`. The script puts the APK and `latest.json` on the `updates` branch, and the game updates itself when the `code` there is higher than its own.
