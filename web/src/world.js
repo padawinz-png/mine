@@ -1,6 +1,6 @@
 // The ground: a gentle forest valley with a flat clearing for the sawmill shed.
 import { fbm, ss } from './noise.js';
-export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, LEATHER: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19 };
+export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, LEATHER: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19, SUEDE: 20, CANVAS: 21, RUBBER: 22, FELT: 23 };
 export const SHED = { x: 0, z: -7.7, w: 24, d: 7.4 };          // centre and size of the shed floor
 export const EDGE = 100;                                        // how far the player can walk
 export const pathX = z => 1.6 * Math.sin((z + 4) * .13);

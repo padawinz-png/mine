@@ -1,4 +1,4 @@
-// One physically based material for everything: 20 texture layers in a texture array.
+// One physically based material for everything: 24 texture layers in a texture array.
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
 export const shared = { tAlb: { value: null }, tNrm: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 } };

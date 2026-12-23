@@ -30,9 +30,18 @@ def head(stn,layer):
     emit(layer,tr(V),F,4,'x',V)
 head([(-.075,.505,.036,.025),(-.068,.505,.042,.029),(.034,.505,.043,.029),(.085,.500,.052,.019),(.135,.492,.074,.0115),(.165,.486,.092,.0085)],10)
 head([(.165,.486,.0925,.0086),(.192,.483,.101,.0045),(.206,.482,.080,.0012)],19)
-hb=hand_balls(T)
-def ball(b,vx,sm,rt,layer,sc):
+# ---- work glove: leather fingers and palm, striped canvas back with a leather knuckle strip, stiff flared cuff
+SUEDE,CANVAS=20,21
+g=glove_balls(T)
+def ball(b,vx,sm,rt,layer,sc,pick=None):
+    """rounded skin around a set of balls; pick(centres, normals) may give each face its own layer"""
     o=balls_mesh('b',b,mat(),vx,sm,None,rt);bpy.context.view_layer.update();me=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh();me.calc_loop_triangles()
-    V=np.array([v.co[:] for v in me.vertices]);F=np.array([t.vertices[:] for t in me.loop_triangles]);emit(layer,V,F,sc);print(layer,len(F))
-ball(hb['glove'],.0042,3,.05,11,8);ball(capsule_chain(hb['cuff'],.047),.006,2,.06,12,7);ball(hb['sleeve'],.008,2,.05,12,4)
+    V=np.array([v.co[:] for v in me.vertices]);F=np.array([t.vertices[:] for t in me.loop_triangles])
+    if pick is None: emit(layer,V,F,sc);print(layer,len(F));return
+    q=V[F];n=np.cross(q[:,1]-q[:,0],q[:,2]-q[:,0]);n/=np.linalg.norm(n,axis=1)[:,None]+1e-9;k=pick(q.mean(1),n)
+    for l in np.unique(k): emit(int(l),V,F[k==l],sc,None,g['local'](V) if l==CANVAS else None);print(l,(k==l).sum())
+ball(g['hand'],.0032,2,.085,SUEDE,9,g['layer'])
+V,F,k=g['cuff']
+for l in np.unique(k): emit(int(l),V,F[k==l],7)
+ball(g['sleeve'],.008,2,.05,12,4)
 json.dump([v for r in out for v in r],open(H+'/../web/assets/tool.json','w'),separators=(',',':'));print('verts',len(out))

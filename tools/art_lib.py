@@ -158,22 +158,37 @@ def capsule_chain(P,r):
         m=max(2,int(np.linalg.norm(P[i+1]-P[i])/(.35*min(r[i],r[i+1])))+1)
         for t in np.linspace(0,1,m): out.append((P[i]*(1-t)+P[i+1]*t,r[i]*(1-t)+r[i+1]*t))
     return out
-def hand_balls(M):
-    """right-hand fist around handle; returns balls (camera space)"""
+def glove_balls(M):
+    """a gloved right fist around the handle (camera space), see export_tool.py"""
     a=np.array(M.col[2][:3]);o=np.array(M.translation);r=np.array([1.,0,0]);r=r-a*a.dot(r);r/=np.linalg.norm(r);f=np.cross(a,r)
     if f[2]>0:f=-f
     P=lambda ang,rad,z:o+rad*(np.cos(np.radians(ang))*r+np.sin(np.radians(ang))*f)+a*z
-    b={'glove':[],'sleeve':[]}
-    for i in range(4):
-        z=.045-.027*i;fr=.0155-.0008*abs(i-1)
-        b['glove']+=capsule_chain([P(t,.034-.002*(t>200),z-.002*i) for t in range(10,256,22)],fr)
-    b['glove']+=capsule_chain([P(-20,.050,.035),P(-25,.056,-.03)],.026)+capsule_chain([P(10,.046,.035),P(10,.046,-.035)],.022)
-    b['glove']+=capsule_chain([P(-45,.055,.0),P(-62,.048,.04),P(-100,.043,.066),P(-140,.041,.070)],[.024,.020,.0165,.015])
-    w0=P(-35,.075,-.01);el=np.array([.46,-.62,-.18])
-    w1=w0+(el-w0)*.16
-    b['glove']+=capsule_chain([P(-25,.055,0),w0,w1],[.034,.033,.034])
-    b['cuff']=(w1,w0+(el-w0)*.30);b['sleeve']+=capsule_chain([w0+(el-w0)*.22,w0+(el-w0)*.6,el],[.046,.056,.066])
-    return b
+    hand=[];Z=[.0465-.0295*i for i in range(4)]
+    for i,z in enumerate(Z):       # four fingers with a fat knuckle at each bend
+        fr=[.0148,.0155,.0150,.0136][i];A=np.arange(4,262,16);hand+=capsule_chain([P(t,.0355-.0022*(t>200),z-.0015*i) for t in A],[fr*(1+.13*np.exp(-((t-60)/16.)**2)+.13*np.exp(-((t-150)/18.)**2)) for t in A])
+        hand+=[(P(2,.045,z),fr*1.18)]
+    hand+=capsule_chain([P(-24,.052,.032),P(-28,.056,-.030)],.0245)+capsule_chain([P(-4,.047,.036),P(-4,.047,-.036)],.0195)
+    hand+=capsule_chain([P(-45,.055,.004),P(-62,.050,.042),P(-98,.044,.068),P(-142,.042,.073)],[.025,.0205,.0178,.0162])
+    w0=P(-35,.075,-.01);el=np.array([.46,-.62,-.18]);d=(el-w0)/np.linalg.norm(el-w0);L=np.linalg.norm(el-w0)
+    hand+=capsule_chain([P(-26,.056,0),w0,w0+d*.075],[.033,.0335,.036])
+    axis=lambda p:o+np.outer((p-o)@a,a)
+    def layer(c,n):
+        q=c-axis(c);rad=np.linalg.norm(q,axis=1);ang=np.degrees(np.arctan2(q@f,q@r));out=(n*(q/rad[:,None])).sum(1)
+        s=(c-w0)@d;k=np.full(len(c),20)
+        thumb=((c-o)@a>.050)|(ang<-62)
+        back=(~thumb)&(out>.05)&(ang<-9)&(ang>-62)&((c-o)@a>-.050);near=np.linalg.norm(c-w0-np.outer(s,d),axis=1)<.043;k[back|((s>.02)&near)]=21
+        return k
+    u=np.cross(d,[0,0,1.]);u/=np.linalg.norm(u);v=np.cross(d,u);local=lambda p:np.stack([(p-w0)@v,(p-w0)@d,(p-w0)@u],1)
+    ph=np.linspace(0,2*np.pi,14,endpoint=False);R=lambda s,rr:w0+d*s+rr*(np.cos(ph)[:,None]*u+np.sin(ph)[:,None]*v)
+    rings=[(.050,.0375),(.060,.0425),(.066,.0425),(.115,.0545),(.150,.0640),(.152,.0672),(.166,.0700),(.167,.0640),(.110,.0480)];ly=[22,22,20,20,20,21,23,23]   # strap, leather, hem, lining
+    V=np.concatenate([R(*q) for q in rings]);F=[];K=[]
+    for i in range(len(rings)-1):
+        for j in range(14):
+            A_,B_,C_,D_=i*14+j,i*14+(j+1)%14,(i+1)*14+(j+1)%14,(i+1)*14+j
+            F+=[[A_,B_,C_],[A_,C_,D_]];K+=[ly[i]]*2
+    F=np.array(F);t=V[F[0]];n=np.cross(t[1]-t[0],t[2]-t[0])
+    if n@(t.mean(0)-w0-d*.055)<0:F=F[:,::-1]
+    return {'hand':hand,'layer':layer,'local':local,'cuff':(V,F,np.array(K)),'sleeve':capsule_chain([w0+d*.10,w0+d*.32,el],[.040,.052,.064])}
 def balls_mesh(name,balls,mat,vox=.004,smooth=6,cam=None,flat=None,col=None):
     import bmesh
     bm=bmesh.new()
