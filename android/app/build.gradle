@@ -10,8 +10,13 @@ android {
         targetSdk 36
         versionCode ver.code.toInteger()
         versionName ver.name
-        buildConfigField 'String', 'REPO', '"padawinz-png/mine"'
+        testInstrumentationRunner 'com.padawinz.mine.UpdateTest'
+        // -PupdateBase=http://10.0.2.2:8098/ points a test build at a local copy of the updates branch
+        def base = findProperty('updateBase') ?: 'https://raw.githubusercontent.com/padawinz-png/mine/updates/'
+        buildConfigField 'String', 'UPDATES', "\"$base\""
+        manifestPlaceholders = [cleartext: base.startsWith('http:')]
     }
+    testBuildType 'release'
     buildFeatures { buildConfig true }
     signingConfigs { release {
         // The key is private and never committed. Updates only install when signed with the same key.

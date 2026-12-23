@@ -23,7 +23,8 @@ public class MainActivity extends Activity {
     static final String ORIGIN = "https://game.mine.invalid/";   // never leaves the phone: every request is answered from assets
     static MainActivity current;
     WebView web;
-    private Updater updater;
+    Updater updater;
+    private int crashes;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override protected void onCreate(Bundle b) {
@@ -37,7 +38,7 @@ public class MainActivity extends Activity {
 
     private void start() {
         try { web = new WebView(this); } catch (Exception e) {
-            TextView t = new TextView(this); t.setPadding(60, 60, 60, 60); t.setText("Android System WebView is missing or updating. Please update it in the Play Store and open the game again."); setContentView(t); return;
+            message("Android System WebView is missing or updating. Please update it in the Play Store and open the game again."); return;
         }
         web.setBackgroundColor(0xFF14110E);
         WebSettings s = web.getSettings();
@@ -56,13 +57,15 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not found", Collections.emptyMap(), null); }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !r.getUrl().toString().startsWith(ORIGIN); }
-            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { v.destroy(); start(); return true; }
+            @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { web = null; setContentView(new View(MainActivity.this)); v.destroy(); if (++crashes < 3) start(); else message("The game's 3D view keeps closing on this phone. Update Android System WebView in the Play Store, or restart the phone, then open the game again."); return true; }
         });
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         immersive();
         web.loadUrl(ORIGIN);
     }
+
+    private void message(String s) { TextView t = new TextView(this); t.setTextSize(18); t.setTextColor(0xFFF3EDE4); t.setPadding(90, 90, 90, 90); t.setText(s); setContentView(t); }
 
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -75,13 +78,13 @@ public class MainActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
     /** Sends an event to window.onUpdate in the game. */
-    void send(JSONObject o) { runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onUpdate&&window.onUpdate(" + o + ")", null); }); }
+    void send(JSONObject o) { android.util.Log.i("Mine", "update " + o); runOnUiThread(() -> { if (web != null) web.evaluateJavascript("window.onUpdate&&window.onUpdate(" + o + ")", null); }); }
 
     private void back() { if (web == null) { finish(); return; } web.evaluateJavascript("!!(window.onBack&&window.onBack())", v -> { if (!"true".equals(v)) moveTaskToBack(true); }); }
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { back(); }
     @Override protected void onPause() { if (web != null) { web.evaluateJavascript("window.onAppPause&&window.onAppPause()", null); web.onPause(); } super.onPause(); }
     @Override protected void onResume() { super.onResume(); current = this; if (web != null) { web.onResume(); web.evaluateJavascript("window.onAppResume&&window.onAppResume()", null); } }
-    @Override protected void onDestroy() { if (current == this) current = null; if (web != null) web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (current == this) current = null; if (web != null) { WebView w = web; web = null; setContentView(new View(this)); w.destroy(); } super.onDestroy(); }
 
     class Bridge {
         @JavascriptInterface public String version() { return BuildConfig.VERSION_NAME; }

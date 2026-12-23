@@ -17,7 +17,7 @@ import org.json.JSONObject;
 
 /** Reads latest.json on the repo's "updates" branch, downloads its APK, checks it and hands it to Android's installer. */
 class Updater {
-    private static final String BASE = "https://raw.githubusercontent.com/" + BuildConfig.REPO + "/updates/";
+    private static final String BASE = BuildConfig.UPDATES;
     private final MainActivity app;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private String url, sha; private long size;
