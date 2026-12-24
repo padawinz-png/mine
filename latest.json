@@ -1,8 +1,8 @@
 {
- "code": 24,
- "name": "4.0",
- "file": "Mine-4.0.apk",
- "size": 13216366,
- "sha256": "009549cbeeef5a9d3345fd6e768c3bf6aacd0fe33677fa86c2404fe4e35d463c",
- "notes": "An ATV with a log wagon, sold at the computer. Drive it to your logs or planks, load up, and unload in the selling bay."
+ "code": 25,
+ "name": "4.1",
+ "file": "Mine-4.1.apk",
+ "size": 13841561,
+ "sha256": "97e0382a24f51ae948a0534d3c88a8107980de4fa77420d1a2a547c16a7e6698",
+ "notes": "She is in the game. She stands by the front of the sawmill, looks at you and waves when you come near. She can also walk, run and follow you: try it under Her in the debug menu."
 }
