@@ -8,6 +8,7 @@ import { rng, ss } from './noise.js';
 import { SPECIES } from './trees.js';
 import { ALL, PEELED, BEAM, ROUGH, TRIMMED, PLANK, pack, unpack } from './goods.js';
 import { Pile } from './pile.js';
+import { bagGeo } from './bags.js';
 import { unpackParts } from './truck.js';
 import { makeMaterial } from './material.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t, cl = t => Math.max(0, Math.min(1, t)), ez = t => ss(0, 1, t);
@@ -83,7 +84,7 @@ export class Mill {
 
     use(1);
     // ---- 2. ring debarker: a drum of knives turning around the log
-    { const P = place('debarker', XD); spin(P.ring, 'x', 5.5); spin(P.pulley, 'x', 8 * .26 / .17); this.press = [P.pressL, P.pressR, P.feedL, P.feedR].map(o => ({ o, y: o.position.y })); spin(P.feedL, 'z', -6); spin(P.feedR, 'z', -6); solid(XD - .47, -.2, LINE - .89, XD + .47, 1.8, LINE + .89); } floorPile(XD, LINE + 1.45, .55, .26, L.BARK, 1.1); floorPile(XD - .3, LINE + 1.85, .45, .16, L.BARK, 1.2);
+    { const P = place('debarker', XD); spin(P.ring, 'x', 5.5); spin(P.pulley, 'x', 8 * .26 / .17); this.press = [P.pressL, P.pressR, P.feedL, P.feedR].map(o => ({ o, y: o.position.y })); spin(P.feedL, 'z', -6); spin(P.feedR, 'z', -6); solid(XD - .47, -.2, LINE - .89, XD + .47, 1.8, LINE + .89); }
     place('table1', XD + 1.15); table(XD + .45, -8.8);
     // skid beside the line: debarked logs and beams roll off here and wait to be carried away
     { const a = LINE + .42, b = -3.55, l = b - a, t = Math.atan2(skidY(b) - skidY(a), l); for (const x of [XO - .65, XO + .65]) { w.box(x, (skidY(a) + skidY(b)) / 2 - .08, (a + b) / 2, .14, .15, l, L.TIMBER, 1.3, { grain: 'z' }, [-t, 0, 0]); w.box(x, (skidY(a) + skidY(b)) / 2 + .002, (a + b) / 2, .05, .02, l, L.STEEL, 2, { tint: .7 }, [-t, 0, 0]); for (const z of [a + .1, (a + b) / 2, b - .1]) w.box(x, skidY(z) / 2 - .1, z, .13, skidY(z), .13, L.TIMBER, 1.3, { grain: 'cyl', tint: .85 }); w.box(x, skidY(b) + .12, b + .03, .13, .42, .10, L.TIMBER, 1.3, { grain: 'cyl' }); } w.box(XO, .3, b - .1, 1.3, .11, .1, L.TIMBER, 1.3, { grain: 'x', tint: .8 }); solid(XO - 1.0, -.2, LINE + .5, XO + 1.0, .72, b + .1); }
@@ -130,7 +131,7 @@ export class Mill {
   // machines further away use simpler shapes, and so do the shadows. Returns true when something changed.
   detail(P) { let any = false; const dz = Math.max(0, Math.abs(P.z + 7) - 3); for (const m of this.models) { const d = Math.hypot(Math.max(0, Math.abs(P.x - m.x) - 1.5), dz), at = d > (m.at ? 11 : 12.5) ? 1 : 0; if (at !== m.at) { m.at = at; m.o.geometry = at ? m.far : m.near; any = true; } } return any; }
   shade(on) { for (const m of this.models) m.o.geometry = on || m.at ? m.far : m.near; }
-  geo(k, sp) { const S = this.SP[sp]; return [S.bark, S.sec[0], S.sec[4], S.raw, S.rough, S.smooth][k]; }
+  geo(k, sp) { if (k > PLANK) return bagGeo(k); const S = this.SP[sp]; return [S.bark, S.sec[0], S.sec[4], S.raw, S.rough, S.smooth][k]; }
   // show the machines that are owned: the first n of them
   setOwn(n) {
     const less = n < this.own; if (less) { for (const i of this.items) this.group.remove(i.g); this.items = []; for (const o of this.outs) o.list = []; } this.own = n; this.make = Math.max(1, Math.min(n > 5 ? 5 : n || 1, less ? n : 5));
@@ -219,7 +220,7 @@ export class Mill {
   once(it, key, f) { if (!it.fx[key]) { it.fx[key] = 1; f(); } }
   events(it, was, near) {
     const t = it.t, e = this.ev, sp = (r) => near && Math.random() < r, now = f => { this.cutting = Math.max(this.cutting, f); };
-    if (it.s === 1) { const x = this.at(it).x; if (x + LEN / 2 > XD && t < DUR.debark) { now(.5); if (sp(.75)) e.chips([XD, LY - .05, LINE + .45], [0, -.1, 1], L.BARK, 2, .8); if (sp(.12)) e.dust([XD, LY - .1, LINE + .6], [0, 0, 1], 1, .9); } if (was < .55 && t >= .55) e.play('thunk', XIN); }
+    if (it.s === 1) { const x = this.at(it).x; if (x + LEN / 2 > XD && t < DUR.debark) { now(.5); if (sp(.75)) e.chips([XD, LY - .05, LINE + .45], [0, -.1, 1], L.BARK, 2, .8); if (sp(.12)) e.dust([XD, LY - .1, LINE + .6], [0, 0, 1], 1, .9); } if (was < .55 && t >= .55) e.play('thunk', XIN); if (was < 6.6 && t >= 6.6) e.bark(); }
     if (it.s === 2) { const q = this.sawPass(t); if (q.cut > 0 && q.cut < 1 && q.x + LEN / 2 > XH - .3 && q.x - LEN / 2 < XH + .2) { now(1); if (sp(.9)) e.chips([XH - .15, LY - .28, BLADE_Z], [-.6, -.3, -.5], L.WOOD, 2, .7); if (sp(.3)) e.dust([XH, LY - .3, LINE - .2], [-.3, 0, -1], 1, 1.1); } if (q.k !== (it.k ?? -1)) { it.k = q.k; if (q.k > 0) e.play('wood'); } if (q.drop > .55) this.once(it, 'd' + q.k, () => e.play('thunk')); }
     if (it.s === 3) { const x = this.at(it).x; if (x + LEN / 2 > XG && x - LEN / 2 < XG) { now(.75); if (sp(.7)) e.chips([XG, LY - .2, LINE + (Math.random() - .5) * .3], [.1, -.6, .9], L.WOOD, 2, .6); if (sp(.2)) e.dust([XG, LY - .25, LINE + .4], [0, 0, 1], 1, 1); } }
     if (it.s === 4) { if (t > 2.3 && t < 3.0) { now(.8); if (sp(.8)) for (const s of [-1, 1]) e.chips([XT + s * 1.2, LY, LINE + .1], [s * .3, .2, 1], L.WOOD, 1, .6); } if (t > 3.3) this.once(it, 'ends', () => e.play('thunk')); if (t > 1.9) this.once(it, 'tip', () => e.play('wood')); }

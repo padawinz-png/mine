@@ -2,7 +2,7 @@
 import { squares } from './squares.js';
 import { backdrop } from './foliage.js';
 import * as THREE from 'three';
-import { L, SHED, EDGE, groundH, groundLayer, inShed, inYard, inHut, hutPath, onPath, onRoad, roadAt, roadZ, ROAD } from './world.js';
+import { L, SHED as FIRST, EDGE, groundH, groundLayer, inShed, inPlant, plantLane, inYard, inHut, hutPath, onPath, onRoad, roadAt, roadZ, ROAD } from './world.js';
 import { fbm, ridge, ss, rng, n3 } from './noise.js';
 export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
@@ -34,7 +34,7 @@ export function buildGeo(p, n, u, d) { const g = new THREE.BufferGeometry(), F =
 
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-export function buildShed(mat, matD) {
+export function buildShed(mat, matD, SHED = FIRST, bare = false) {       // bare: without the workbench and the chopping block
   const G = new Geo(), R = rng(5), col = [], rr = (a, b) => a + (b - a) * R(), X = SHED.x, Z = SHED.z, W = SHED.w / 2 - .3, D = SHED.d / 2 - .3, EV = 3.35, RI = 5.25;
   const box = (x, y, z, w, h, d, lay, s, o = {}, r = [0, 0, 0]) => G.add(new THREE.BoxGeometry(w, h, d), M4(x, y, z, ...r), lay, s, { vary: .12, R, ...o });
   const cyl = (x, y, z, r0, r1, h, k, lay, s, o = {}, r = [0, 0, 0]) => G.add(new THREE.CylinderGeometry(r0, r1, h, k, h > 1 ? 3 : 1), M4(x, y, z, ...r), lay, s, { grain: 'cyl', vary: .14, R, ...o });
@@ -55,8 +55,9 @@ export function buildShed(mat, matD) {
   box(X, RI + .16, Z, SHED.w + .9, .05, .34, L.PLANKS, 1, { grain: 'x', tint: .7 });
   // back wall of wide boards , the front and sides stay open
   for (let x = -W; x < W - .01; x += .29) { const h = 2.15 + rr(-.05, .05); box(X + x + .145, h / 2, Z - D - .06, .275, h, .035, L.PLANKS, .9, { grain: 'cyl', tint: rr(.7, 1) }, [0, 0, rr(-.008, .008)]); } solid(X - W, -.3, Z - D - .2, X + W, 2.2, Z - D + .03);
+  const wx = X + 9.4, wz = Z - D + .52, TH = .92; if (!bare) {
   // ---- workbench with a vise, tools on the wall above it, a stool and a crate
-  const wx = X + 9.4, wz = Z - D + .52, TH = .92; for (let i = 0; i < 4; i++) box(wx, TH, wz - .30 + i * .20, 2.7, .085, .195, L.PLANKS, .8, { grain: 'x', tint: rr(1.05, 1.25) }); for (const x of [-1.2, 1.2]) for (const z of [-.3, .3]) box(wx + x, TH / 2 - .02, wz + z, .12, TH, .12, L.TIMBER, 1.3, { grain: 'cyl', tint: .9 }); box(wx, .76, wz + .34, 2.5, .15, .045, L.PLANKS, .9, { grain: 'x' }); box(wx, .27, wz, 2.5, .04, .68, L.PLANKS, .9, { grain: 'x', tint: .85 }); solid(wx - 1.35, -.2, wz - .42, wx + 1.35, TH + .05, wz + .42);
+  for (let i = 0; i < 4; i++) box(wx, TH, wz - .30 + i * .20, 2.7, .085, .195, L.PLANKS, .8, { grain: 'x', tint: rr(1.05, 1.25) }); for (const x of [-1.2, 1.2]) for (const z of [-.3, .3]) box(wx + x, TH / 2 - .02, wz + z, .12, TH, .12, L.TIMBER, 1.3, { grain: 'cyl', tint: .9 }); box(wx, .76, wz + .34, 2.5, .15, .045, L.PLANKS, .9, { grain: 'x' }); box(wx, .27, wz, 2.5, .04, .68, L.PLANKS, .9, { grain: 'x', tint: .85 }); solid(wx - 1.35, -.2, wz - .42, wx + 1.35, TH + .05, wz + .42);
   const vx = wx - .98, vy = TH + .04, vz = wz + .30; box(vx, vy + .05, vz, .16, .10, .20, L.STEEL, 3, { tint: .5 }); box(vx, vy + .15, vz - .02, .20, .12, .07, L.STEEL, 3, { tint: .6 }); box(vx, vy + .15, vz + .12, .20, .12, .06, L.STEEL, 3, { tint: .6 }); cyl(vx, vy + .11, vz + .22, .018, .018, .22, 7, L.STEEL, 3, {}, [Math.PI / 2, 0, 0]); cyl(vx, vy + .11, vz + .32, .010, .010, .24, 6, L.STEEL, 3, {}, [0, 0, .5]);
   box(wx + .25, TH + .065, wz + .10, .85, .045, .20, L.WOOD, 1, { grain: 'x' }, [0, .12, 0]); box(wx + .95, TH + .06, wz + .05, .035, .035, .34, L.HANDLE, 3, { grain: 'z' }, [0, .7, 0]); box(wx + .84, TH + .075, wz - .08, .15, .06, .055, L.STEEL, 3, { tint: .6 }, [0, .7, 0]); cyl(wx - .45, TH + .11, wz - .18, .055, .05, .14, 9, L.STEEL, 3, { tint: .75 }); for (let i = 0; i < 4; i++) cyl(wx - .45 + rr(-.025, .025), TH + .20, wz - .18 + rr(-.025, .025), .006, .006, .18, 5, [L.HANDLE, L.CLOTH][i % 2], 4, {}, [rr(-.2, .2), 0, rr(-.2, .2)]);
   const wy = 1.62, bz = Z - D - .02; { const p = [V3(wx - .95, wy + .08, bz), V3(wx - .95, wy - .06, bz), V3(wx - .15, wy - .13, bz), V3(wx - .15, wy + .10, bz)], u = p.map(v => [v.x, v.y]); G.tri([p[0], p[1], p[2]], L.BLADE, [u[0], u[1], u[2]], 1, .9); G.tri([p[0], p[2], p[3]], L.BLADE, [u[0], u[2], u[3]], 1, .9); box(wx - .05, wy - .02, bz + .01, .22, .20, .035, L.HANDLE, 3, { grain: 'cyl' }); }
@@ -65,8 +66,9 @@ export function buildShed(mat, matD) {
   box(wx - 1.75, .22, wz + .1, .55, .42, .42, L.PLANKS, 1.4, { grain: 'x' }); solid(wx - 2.03, -.2, wz - .12, wx - 1.47, .44, wz + .32);
   // chopping block
   { const cx = X - 6.6, cz = Z + D + 2.6; G.add(new THREE.CylinderGeometry(.33, .38, .52, 10, 1, true), M4(cx, .25, cz), L.BARK, .9, { grain: 'cyl', R, vary: .1 }); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28318, b = (i + 1) / 10 * 6.28318, p = [V3(cx, .51, cz), V3(cx + Math.sin(a) * .33, .51, cz + Math.cos(a) * .33), V3(cx + Math.sin(b) * .33, .51, cz + Math.cos(b) * .33)]; G.tri(p, L.RINGS, p.map(v => [.5 + (v.x - cx) / .7, .5 + (v.z - cz) / .7]), 1, 1); } solid(cx - .3, -.2, cz - .3, cx + .3, .51, cz + .3); for (let i = 0; i < 7; i++) log(cx + rr(.6, 1.5), .08, cz + rr(-.6, .7), rr(.06, .09), .42, R() < .5 ? 'x' : 'z', R() < .5 ? L.BIRCH : L.BARK); }
-  // two lanterns on the tie beams
-  const lamps = [V3(X - W / 2 + .02, EV - .42, Z + 2.2), V3(X + W / 2, EV - .42, Z + 2.2), V3(X + 9.4, EV - .42, Z - 1.6)]; for (const l of lamps) { cyl(l.x, l.y - .12, l.z, .06, .075, .035, 8, L.STEEL, 3, { tint: .5 }); G.add(new THREE.ConeGeometry(.085, .07, 8), M4(l.x, l.y + .13, l.z), L.STEEL, 3, { tint: .5, R }); cyl(l.x, l.y + .5, l.z, .006, .006, .74, 4, L.STEEL, 3, { tint: .4 }); }
+  }
+  // lanterns on the tie beams
+  const lamps = [V3(X - W / 2 + .02, EV - .42, Z + 2.2), V3(X + W / 2, EV - .42, Z + 2.2), V3(bare ? X + 2 : X + 9.4, EV - .42, Z - 1.6)]; for (const l of lamps) { cyl(l.x, l.y - .12, l.z, .06, .075, .035, 8, L.STEEL, 3, { tint: .5 }); G.add(new THREE.ConeGeometry(.085, .07, 8), M4(l.x, l.y + .13, l.z), L.STEEL, 3, { tint: .5, R }); cyl(l.x, l.y + .5, l.z, .006, .006, .74, 4, L.STEEL, 3, { tint: .4 }); }
   for (let i = 0; i < G.p.length; i += 9) { const x = (G.p[i] + G.p[i + 3] + G.p[i + 6]) / 3, y = (G.p[i + 1] + G.p[i + 4] + G.p[i + 7]) / 3, z = (G.p[i + 2] + G.p[i + 5] + G.p[i + 8]) / 3, in_ = Math.min(SHED.w / 2 + .3 - Math.abs(x - X), SHED.d / 2 + .3 - Math.abs(z - Z)), roof = RI + .1 - (RI - EV) * Math.abs(z - Z) / (SHED.d / 2); if (in_ > 0 && y < roof) { const a = 1 - .42 * Math.min(1, in_ / 1.6) - .22 * Math.max(0, -(z - Z) / D); for (let k = 0; k < 3; k++) G.d[i + k * 3 + 1] = Math.max(.38, a); } }   // shade under the roof
   const g = new THREE.Group(), a = new THREE.Mesh(G.build(), matD); a.castShadow = a.receiveShadow = true; g.add(a); const glow = new THREE.MeshBasicMaterial({ color: 0xffc56b }); for (const l of lamps) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.045, .055, .17, 8), glow); m.position.copy(l); g.add(m); }
   return { group: g, colliders: col, lamps, bench: V3(wx, 1, wz) };
@@ -78,7 +80,7 @@ export function buildPlants(mat, matGrass, trees, leafy) {
   const g = new THREE.Group(), R = rng(77), P = V3(), Qn = new THREE.Quaternion(), S = V3(), Y = V3(0, 1, 0), M = new THREE.Matrix4();
   const put = (geo, m_, max, gen, shadow) => { const all = []; for (let t = 0; t < max * 14 && all.length < max; t++) { const q = gen(); if (!q) continue; P.set(q.x, groundH(q.x, q.z) - (q.d || .02), q.z); Qn.setFromAxisAngle(Y, R() * 6.283); S.set(q.s * (.85 + R() * .3), q.s, q.s * (.85 + R() * .3)); all.push({ x: q.x, z: q.z, m: M.compose(P, Qn, S).clone() }); }
     return squares(all, 40).map(l => { const m = new THREE.InstancedMesh(geo, m_, l.length); l.forEach((q, i) => m.setMatrixAt(i, q.m)); m.userData.full = l.length; m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); return m; }); };
-  const gr = (lo, hi, want) => () => { const a = R() * 6.283, r = lo + (hi - lo) * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; if (inShed(x, z, .9) || inYard(x, z, .7) || inHut(x, z, .5) || hutPath(x, z) || onPath(x, z) || onRoad(x, z, .6) || (want && groundLayer(x, z) !== L.GRASS && R() < .8)) return null; return { x, z, s: .28 + R() * .45 }; };
+  const gr = (lo, hi, want) => () => { const a = R() * 6.283, r = lo + (hi - lo) * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; if (inShed(x, z, .9) || inPlant(x, z, .9) || plantLane(x, z, .3) || inYard(x, z, .7) || inHut(x, z, .5) || hutPath(x, z) || onPath(x, z) || onRoad(x, z, .6) || (want && groundLayer(x, z) !== L.GRASS && R() < .8)) return null; return { x, z, s: .28 + R() * .45 }; };
   const fern = new Geo(), rf = rng(8); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + rf() * .4, l = .6 + rf() * .35, d = V3(Math.cos(a), 0, Math.sin(a)); fern.strip([V3(0, 0, 0), V3(d.x * l * .35, .42, d.z * l * .35), V3(d.x * l * .8, .48, d.z * l * .8), V3(d.x * l * 1.15, .25, d.z * l * 1.15)], .10, L.PINE, V3(-d.z, .25, d.x), 1.5 + rf() * .5); } for (let i = 0; i < fern.n.length; i += 3) { fern.n[i] *= .4; fern.n[i + 1] = .9; fern.n[i + 2] *= .4; }
   const rock = new Geo(); rock.add(new THREE.DodecahedronGeometry(1, 0), M4(0, .2, 0, 0, 0, 0, 1, .7, .85), L.ROCK, .5, { R, jit: .35, vary: .25 });
   const grass = [...put(tuftGeo(L.GRASS, 2), matGrass, 2300, gr(5, 30, 1)), ...put(tuftGeo(L.STRAW, 1), matGrass, 700, gr(6, 34, 1)), ...put(tuftGeo(L.GRASS, 5), matGrass, 1500, gr(28, 80, 1)), ...put(fern.build(), matGrass, 800, () => { const q = gr(16, 85, 0)(); return q && groundLayer(q.x, q.z) === L.FOREST ? { ...q, s: .7 + R() * .7 } : null; })];

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { L, SPOT } from './world.js';
 import { Geo, M4 } from './props.js';
 import { rng } from './noise.js';
-import { MACHINES, KINDS, WOODS, price, cap, orderText } from './goods.js';
+import { MACHINES, PELLET_LINE, BAG, KINDS, WOODS, price, cap, orderText } from './goods.js';
 
 export function buildDesk(mat, colliders) {         // facing -x, at the end of the shed
   const G = new Geo(), R = rng(21), X = SPOT.pc.x + .52, Z = SPOT.pc.z, box = (x, y, z, w, h, d, lay, o = {}, r = [0, 0, 0], s = 1.3) => G.add(new THREE.BoxGeometry(w, h, d), M4(X + x, y, Z + z, ...r), lay, s, { vary: .1, R, ...o }), g = new THREE.Group();
@@ -28,6 +28,10 @@ export function initOffice(g) {
       MACHINES.forEach((m, i) => { const sells = i === 5 ? 'Without it, you carry the planks away by hand.' : 'Makes ' + KINDS[m.makes][1] + ', $' + price([m.makes, 0]) + ' or more each.'; if (i < own) row(m.name, m.text + ' ' + sells, 'Owned'); else row(m.name, m.text + ' ' + sells + (i > own ? ' Needs the ' + MACHINES[i - 1].name.toLowerCase() + ' first.' : ''), '', '$' + m.price, () => g.buy(i), i > own || g.inv.money < m.price); });
       if (own > 1) { title('What the mill makes'); note('Logs that are already past the first machine are finished as they were started.'); const r = el('div', 'row'), w = el('div', 'ch'); for (let k = 1; k <= Math.min(5, own); k++) { const b = el('button', g.make() === k ? 'on' : '', cap(KINDS[k][1])); b.onclick = () => { g.setMake(k); draw(); }; w.append(b); } w.style.marginLeft = 0; r.append(w); page.append(r); }
     },
+    Pellets() {
+      const own = g.plant(); note('The second shed makes bags of wood pellets, $' + price([BAG, 0]) + ' each. A log makes 4 bags, a sack of bark or sawdust makes 2. You can buy these machines in any order. For pellets from sawdust you need the last four; logs and bark need all six.');
+      PELLET_LINE.forEach((m, i) => own >> i & 1 ? row(m.name, m.text, 'Owned') : row(m.name, m.text, '', '$' + m.price, () => g.buyPlant(i), g.inv.money < m.price));
+    },
     Orders() {
       const mine = g.inv.orders, off = g.inv.offers; title('Your orders'); if (!mine.length) note('No orders yet. An order pays more than selling the same goods in the ordinary way. Take one below.');
       mine.forEach((o, i) => row(orderText(o), o.who + '. ' + Math.min(o.n, g.have(o)) + ' of ' + o.n + ' in the selling bay. Ordinary price: $' + o.usual + '.', '$' + o.pay, 'Drop', () => g.cancel(i)));
@@ -36,7 +40,7 @@ export function initOffice(g) {
     },
     Prices() {
       note('What the truck pays for one piece. Put the goods in the selling bay by the road and ring the bell.'); const t = el('table'), h = el('tr'); h.append(el('th', '', '')); WOODS.forEach(w => h.append(el('th', '', w))); t.append(h);
-      KINDS.forEach((k, i) => { const r = el('tr'); r.append(el('td', '', cap(k[0]))); WOODS.forEach((_, s) => r.append(el('td', '', '$' + price([i, s])))); t.append(r); }); page.append(t);
+      KINDS.slice(0, BAG + 1).forEach((k, i) => { const r = el('tr'); r.append(el('td', '', cap(k[0]))); WOODS.forEach((_, s) => r.append(el('td', '', '$' + price([i, s])))); t.append(r); }); page.append(t);
     },
   };
   const draw = () => { const y = body.scrollTop; page.replaceChildren(); money.textContent = '$' + g.inv.money; for (const k in B) B[k].classList.toggle('on', k === tab); V[tab](); body.scrollTop = y; };

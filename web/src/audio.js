@@ -1,5 +1,5 @@
 // All sounds are synthesised, no audio files needed.
-let C = null, out, rev, noise, wind, mill, chain; export const vol = { master: .8 };
+let C = null, out, rev, noise, wind, mill, chain, plant; export const vol = { master: .8 };
 export function initAudio() {
   if (C) { if (C.state !== 'running') C.resume(); return; }
   const K = window.AudioContext || window.webkitAudioContext; if (!K) return; C = new K(); out = C.createGain(); out.gain.value = vol.master; const cp = C.createDynamicsCompressor(); out.connect(cp).connect(C.destination);
@@ -9,6 +9,7 @@ export function initAudio() {
   wind = loop(420, .6, .03);
   const tone = (type, f, cut) => { const o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = type; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = cut; v.gain.value = 0; o.connect(b).connect(v).connect(out); o.start(); return { o, v }; };
   chain = { a: tone('sawtooth', 60, 900), b: tone('square', 31, 500), n: loop(2300, .9, 0) };
+  plant = { hum: tone('triangle', 98, 420), grind: loop(520, .8, 0), air: loop(1100, .5, 0) };
   mill = { hiss: loop(180, .7, 0), rattle: loop(1500, .8, 0), whine: tone('sawtooth', 210, 1500), hum: tone('triangle', 52, 300), cut: loop(2600, 1.1, 0) };
 }
 export function suspend(p) { if (C) p ? C.suspend() : C.resume(); }
@@ -21,6 +22,8 @@ let beat = 0; export function machines(pow, cut, near, engine, turn) {
   set(mill.hum.v.gain, .16 * pow * engine); set(mill.hum.o.frequency, 26 + 26 * pow); set(mill.rattle.v.gain, .035 * pow * g); set(mill.whine.v.gain, (.016 * pow + .05 * cut) * g); set(mill.whine.o.frequency, 60 + 240 * pow - 45 * cut); set(mill.cut.v.gain, .34 * cut * g); set(mill.hiss.v.gain, .05 * pow * engine);
   const b = Math.floor(turn / Math.PI); if (b !== beat) { beat = b; if (pow > .1) burst(170, .9, .5 * engine * engine, .12, 'lowpass'), burst(1900, .5, .10 * engine * engine, .10); }
 }
+// the pellet line: electric motors, and the grinding of the machine that works hardest
+export function plantSound(pow, load, near) { if (!C || C.state !== 'running') return; const t = C.currentTime, g = near * near, set = (p, v) => p.setTargetAtTime(v, t, .08); set(plant.hum.v.gain, .07 * pow * g); set(plant.hum.o.frequency, 40 + 58 * pow); set(plant.air.v.gain, .035 * pow * g); set(plant.grind.v.gain, .26 * load * pow * g); }
 function chirp(f) { const t = C.currentTime, o = C.createOscillator(), v = C.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + .04); o.frequency.exponentialRampToValueAtTime(f * .9, t + .10); v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(.022, t + .02); v.gain.exponentialRampToValueAtTime(.0002, t + .11); o.connect(v); v.connect(out); v.connect(rev); o.start(t); o.stop(t + .12); }
 function burst(f, q, g, dur, type = 'bandpass') { const t = C.currentTime, s = C.createBufferSource(); s.buffer = noise; s.playbackRate.value = .8 + Math.random() * .4; const b = C.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const v = C.createGain(); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.0008, t + dur); s.connect(b).connect(v); v.connect(out); v.connect(rev); s.start(t, Math.random()); s.stop(t + dur); }
 function ping(f, g, dur, type = 'sine') { const t = C.currentTime, o = C.createOscillator(), v = C.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .97, t + dur); v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(.0006, t + dur); o.connect(v); v.connect(out); v.connect(rev); o.start(t); o.stop(t + dur); }
