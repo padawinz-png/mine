@@ -1,8 +1,8 @@
 {
- "code": 21,
- "name": "3.7",
- "file": "Mine-3.7.apk",
- "size": 11772778,
- "sha256": "c16c96cb7b168878068a6fdfa68ff786e515bafea8a9a55550a313b5eac0f8e9",
- "notes": "Better looking models for everything inside the hut"
+ "code": 22,
+ "name": "3.8",
+ "file": "Mine-3.8.apk",
+ "size": 11828510,
+ "sha256": "5ee702474dadb79b7e2e52f9fc15ecd86409d9f96984bc8e6f25ace3be1615de",
+ "notes": "A barrel at the sawdust output that fills as the mill runs"
 }
