@@ -14,7 +14,7 @@ export function initDebug(g) {
 
   tab('Player', p => {
     btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Hut', () => go('hut')], ['Forest', () => go('forest')]]);
-    toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
+    slider(p, 'Player height', 'tall', .7, 2.3, .05, v => v.toFixed(2) + ' m'); toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
   tab('Chopping', p => {
     slider(p, 'Chip size', 'power', .06, .5, .01); slider(p, 'Swing speed', 'swing', .5, 5, .1, v => v.toFixed(1) + 'x'); slider(p, 'Reach', 'reach', 1.5, 8, .1, v => v.toFixed(1) + ' m'); toggle(p, 'Auto chop', 'autoMine'); toggle(p, 'One hit cuts', 'oneHit'); toggle(p, 'Show trees through everything', 'mark');
@@ -36,7 +36,7 @@ export function initDebug(g) {
   tab('World', p => {
     const hh = v => { const m = Math.round(v * 60) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
     slider(p, 'Time of day', 'tod', 0, 23.9, .1, hh, g.applyTime); btns(p, 'Jump to', [['Morning', () => t(8)], ['Noon', () => t(12)], ['Sunset', () => t(17.4)], ['Night', () => t(23)]]); const t = v => { S.tod = v; g.applyTime(true); g.applySettings(); sync(); };
-    toggle(p, 'Day and night cycle', 'cycle'); slider(p, 'Fog', 'fog', 0, 4, .1); toggle(p, 'Headlamp', 'lamp'); slider(p, 'Headlamp power', 'lampPower', .2, 4, .1); slider(p, 'Volume', 'volume', 0, 1, .05, v => Math.round(v * 100) + '%'); toggle(p, 'Vibrate on hit', 'vibrate');
+    slider(p, 'Light at night', 'night', .2, 4, .1, v => v.toFixed(1) + 'x', g.applyTime); toggle(p, 'Day and night cycle', 'cycle'); slider(p, 'Fog', 'fog', 0, 4, .1); toggle(p, 'Headlamp', 'lamp'); slider(p, 'Headlamp power', 'lampPower', .2, 4, .1); slider(p, 'Volume', 'volume', 0, 1, .05, v => Math.round(v * 100) + '%'); toggle(p, 'Vibrate on hit', 'vibrate');
   });
   tab('Graphics', p => {
     btns(p, 'Preset', [['Low', () => q(.6, 0, .25, 0)], ['Medium', () => q(.8, 1, .6, 1)], ['High', () => q(1, 2, 1, 2)]]); const q = (a, b, c, d) => { S.scale = a; S.shadows = b; S.grass = c; S.treeQ = d; g.applySettings(); sync(); };
