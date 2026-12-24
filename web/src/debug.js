@@ -39,6 +39,9 @@ export function initDebug(g) {
   tab('Her', p => {
     toggle(p, 'Show her', 'npc'); btns(p, 'Tell her to', [['Wave', () => { hide(); g.npc().hello(); }], ['Come here', () => { hide(); g.npcCome(false); }], ['Run here', () => { hide(); g.npcCome(true); }], ['Follow me', () => { hide(); g.npc().follow = true; }], ['Walk a round', () => { hide(); g.npcRound(false); }], ['Run a round', () => { hide(); g.npcRound(true); }], ['Stop', () => g.npc().stay()], ['Go back', () => g.npc().home()]]);
   });
+  tab('Wolf', p => {
+    toggle(p, 'Wolf at night', 'wolf'); btns(p, 'The wolf', [['Show it here', () => { hide(); g.wolfShow(); }], ['Let it stalk me now', () => { hide(); g.wolfCome(); }], ['Chase it off', () => { hide(); g.wolf().leave(); }]]);
+  });
   tab('Selling', p => {
     btns(p, 'Machines owned', [0, 1, 2, 3, 4, 5, 6].map(n => [String(n), () => g.setOwn(n)]));
     btns(p, 'Selling bay', [['Fill it', () => g.fillBay()], ['Call the truck', () => { hide(); g.callTruck(); }]]); slider(p, 'Truck and crane speed', 'truckSpeed', .5, 5, .1, v => v.toFixed(1) + 'x');

@@ -40,6 +40,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `web/src/pellets.js` the wood pellet line in the second shed; its machines come from `tools/pellet/machines.py` (writes `web/assets/pellet.bin` and `pellet.json`)
 - `web/src/atv.js` the ATV and its log wagon: driving, towing, bumping into things and the load; the models come from `tools/atv/models.py` (writes `web/assets/atv.bin` and `atv.json`)
 - `web/src/npc.js` the woman at the sawmill: standing, waving, looking at the player, walking and running (all worked out in code, no recorded animations); she stays at `HOME` unless the debug menu tells her to move. Her model, skeleton and textures come from `tools/npc/make.py` (writes `web/assets/npc.bin`, `npc.json` and the `npc-*.jpg` files)
+- `web/src/wolf.js` the shadow wolf that follows the player at night, with its smoke and glowing eyes; it never attacks. Its model and skeleton come from `tools/wolf/make.py` (writes `web/assets/wolf.bin` and `wolf.json`)
 - `web/src/bags.js` the shapes of the pellet bags and of the sacks of bark and sawdust
 - `tools/` texture and axe model generators, release script
 

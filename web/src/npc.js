@@ -119,4 +119,4 @@ export class Npc {
   }
 }
 // turns "down" into dir while x stays as close to side as it can
-function basis(dir, side) { const y = dir.clone().negate(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = V3(0, 0, 0).crossVectors(x, y); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }
+export function basis(dir, side) { const y = dir.clone().negate(), x = side.clone().addScaledVector(y, -side.dot(y)).normalize(), z = V3(0, 0, 0).crossVectors(x, y); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); }
