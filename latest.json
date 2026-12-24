@@ -1,8 +1,8 @@
 {
- "code": 25,
- "name": "4.1",
- "file": "Mine-4.1.apk",
+ "code": 26,
+ "name": "4.2",
+ "file": "Mine-4.2.apk",
  "size": 13841561,
- "sha256": "97e0382a24f51ae948a0534d3c88a8107980de4fa77420d1a2a547c16a7e6698",
- "notes": "She is in the game. She stands by the front of the sawmill, looks at you and waves when you come near. She can also walk, run and follow you: try it under Her in the debug menu."
+ "sha256": "5eb21249a9da635492b57d5d1ba4f0410dc6672861624f41929d4426350e6eb2",
+ "notes": "The nights are much darker. Bring the headlamp."
 }
