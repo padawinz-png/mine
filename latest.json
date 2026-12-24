@@ -1,8 +1,8 @@
 {
- "code": 26,
- "name": "4.2",
- "file": "Mine-4.2.apk",
- "size": 13841561,
- "sha256": "5eb21249a9da635492b57d5d1ba4f0410dc6672861624f41929d4426350e6eb2",
- "notes": "The nights are much darker. Bring the headlamp."
+ "code": 27,
+ "name": "4.3",
+ "file": "Mine-4.3.apk",
+ "size": 14173221,
+ "sha256": "037991f9fc6b9370ec63eac55757fff23cbca6ad1f279ad800191021f8054d2c",
+ "notes": "Something follows you at night. It keeps to the trees, comes closer while you look away, and runs off if you stare at it. Try it under Wolf in the debug menu."
 }
