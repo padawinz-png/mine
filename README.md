@@ -29,7 +29,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `web/src/saw.js` the chainsaw
 - `web/src/mill.js` the sawmill machines, their animations and the log's way through them
 - `web/src/props.js` sawmill shed, workbench, grass, far mountains, sky
-- `web/src/hut.js` the log hut and its fire
+- `web/src/hut.js` the log hut and its fire; the furniture inside comes from `tools/hut/furniture.py` (writes `web/assets/hut.bin` and `hut.json`)
 - `web/src/material.js` the shared textured material
 - `web/src/main.js` player, chopping, lighting, saving
 - `web/src/debug.js` debug menu and update screen

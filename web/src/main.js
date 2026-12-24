@@ -268,7 +268,7 @@ function shineEnv(day) {
   const s = new THREE.Scene(), l = .10 + .90 * day, col = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * l, g * l, b * l), side: THREE.DoubleSide, fog: false }), own = [], add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); s.add(o); own.push(g, m); };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), sky.material); s.add(dome); own.push(dome.geometry); add(new THREE.CircleGeometry(8.5, 24).rotateX(-Math.PI / 2), col(.17, .14, .105), 0, -.9, 0);
   for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * Math.PI, h = 2.3 + 1.1 * Math.sin(i * 7.3), k = .7 + .5 * Math.sin(i * 3.1) ** 2; add(new THREE.ConeGeometry(.75, h, 5), col(.045 * k, .085 * k, .030 * k), Math.cos(a) * 7, h / 2 - .9, Math.sin(a) * 7); }
-  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); mill.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
+  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); mill.shine(shineRT.texture); hut.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
 }
 function applySettings() {
 PALLET.size = S.pallet; if (mill && yard) hud(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS, matLeaf]) m.wireframe = S.wire; setVolume(S.volume);
