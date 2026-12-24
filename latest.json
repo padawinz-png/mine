@@ -1,8 +1,8 @@
 {
- "code": 18,
- "name": "3.4",
- "file": "Mine-3.4.apk",
- "size": 8981654,
- "sha256": "f7face7da11c8065d8b702b62d3b4e54a180726ee9e8f4217d45b8529115a2d0",
- "notes": "A log hut to live in, with a bed, a fireplace and an iron stove"
+ "code": 19,
+ "name": "3.5",
+ "file": "Mine-3.5.apk",
+ "size": 8981714,
+ "sha256": "d1beb4d39fd44b7cb38adc5e8a8880e280b8a117e75ba19ecf351295c31bae9f",
+ "notes": "Darker nights, and a debug setting for how tall the player is"
 }
