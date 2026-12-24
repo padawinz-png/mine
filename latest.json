@@ -1,8 +1,8 @@
 {
- "code": 23,
- "name": "3.9",
- "file": "Mine-3.9.apk",
- "size": 12774810,
- "sha256": "e803fca08a2640ae7eb39937cf7310b4f43b590a49340d9a6506aecf2b6c5d28",
- "notes": "A second shed behind the sawmill makes wood pellets from logs, bark and sawdust. Buy the machines at the computer and sell the bags at the bay."
+ "code": 24,
+ "name": "4.0",
+ "file": "Mine-4.0.apk",
+ "size": 13216366,
+ "sha256": "009549cbeeef5a9d3345fd6e768c3bf6aacd0fe33677fa86c2404fe4e35d463c",
+ "notes": "An ATV with a log wagon, sold at the computer. Drive it to your logs or planks, load up, and unload in the selling bay."
 }
