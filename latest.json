@@ -1,8 +1,8 @@
 {
- "code": 20,
- "name": "3.6",
- "file": "Mine-3.6.apk",
- "size": 11123902,
- "sha256": "bee232eaf543ead954d29c73e349d91dc1110ea943b3831fa94304c684d9cf8f",
- "notes": "New, much better looking models for all the sawmill machines"
+ "code": 21,
+ "name": "3.7",
+ "file": "Mine-3.7.apk",
+ "size": 11772778,
+ "sha256": "c16c96cb7b168878068a6fdfa68ff786e515bafea8a9a55550a313b5eac0f8e9",
+ "notes": "Better looking models for everything inside the hut"
 }
