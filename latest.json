@@ -1,8 +1,8 @@
 {
- "code": 22,
- "name": "3.8",
- "file": "Mine-3.8.apk",
- "size": 11828510,
- "sha256": "5ee702474dadb79b7e2e52f9fc15ecd86409d9f96984bc8e6f25ace3be1615de",
- "notes": "A barrel at the sawdust output that fills as the mill runs"
+ "code": 23,
+ "name": "3.9",
+ "file": "Mine-3.9.apk",
+ "size": 12774810,
+ "sha256": "e803fca08a2640ae7eb39937cf7310b4f43b590a49340d9a6506aecf2b6c5d28",
+ "notes": "A second shed behind the sawmill makes wood pellets from logs, bark and sawdust. Buy the machines at the computer and sell the bags at the bay."
 }
