@@ -1,8 +1,8 @@
 {
- "code": 19,
- "name": "3.5",
- "file": "Mine-3.5.apk",
- "size": 8981714,
- "sha256": "d1beb4d39fd44b7cb38adc5e8a8880e280b8a117e75ba19ecf351295c31bae9f",
- "notes": "Darker nights, and a debug setting for how tall the player is"
+ "code": 20,
+ "name": "3.6",
+ "file": "Mine-3.6.apk",
+ "size": 11123902,
+ "sha256": "bee232eaf543ead954d29c73e349d91dc1110ea943b3831fa94304c684d9cf8f",
+ "notes": "New, much better looking models for all the sawmill machines"
 }
