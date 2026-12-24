@@ -26,7 +26,7 @@ export function initDebug(g) {
   tab('Sawmill', p => {
     btns(p, 'Mill', [['Start or stop', () => g.toggleMill()], ['Load a free log', () => g.loadLog()], ['Clear the line', () => g.mill().clear(), true]]);
     slider(p, 'Machine speed', 'millSpeed', .1, 6, .1, v => v.toFixed(1) + 'x'); toggle(p, 'Keep loading free logs', 'autoLoad');
-    btns(p, 'Boards on the pallet', [['Empty', () => g.fillPallet(0)], ['1 short', () => g.fillPallet(S.pallet - 1)], ['Full', () => g.fillPallet(S.pallet)]]); slider(p, 'Boards that fill a pallet', 'pallet', 5, 100, 5, v => v.toFixed(0)); btns(p, 'Logs on the rack', [['+1', () => g.addLogs(1)], ['+10', () => g.addLogs(10)]]);
+    btns(p, 'Boards on the pallet', [['Empty', () => g.fillPallet(0)], ['1 short', () => g.fillPallet(S.pallet - 1)], ['Full', () => g.fillPallet(S.pallet)]]); btns(p, 'Sawdust barrel', [['Empty', () => g.fillBarrel(0)], ['Half', () => g.fillBarrel(.5)], ['Full', () => g.fillBarrel(1)]]); slider(p, 'Boards that fill a pallet', 'pallet', 5, 100, 5, v => v.toFixed(0)); btns(p, 'Logs on the rack', [['+1', () => g.addLogs(1)], ['+10', () => g.addLogs(10)]]);
   });
   tab('Selling', p => {
     btns(p, 'Machines owned', [0, 1, 2, 3, 4, 5, 6].map(n => [String(n), () => g.setOwn(n)]));

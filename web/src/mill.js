@@ -18,6 +18,7 @@ const HOLD = -12.55;                                                       // a 
 // seconds each log spends at each machine
 const PASS = 2.9, SLIDE = 2.7, DUR = { deck: 0, debark: 7.2, saw: 1.2 + 3 * PASS + 1.8, gang: 5.2, trim: 4.4, plane: N * SLIDE + 2.2 };
 export const STAGES = Object.keys(DUR);
+const BARREL = 100;                                                         // planed boards that fill the sawdust barrel
 const OUT = 9, LEAVE = [0, 1.6, 2.8, 3.7, 2.6];                                // an item on its way off the line, and how long that takes from each machine
 const XO = -8.3, ROLL_END = -3.8, XQ = 3.3, ZQ = -5.35, skidY = z => .52 + (-3.6 - z) * .075;      // the skid for logs and beams, and the plank stand
 
@@ -104,7 +105,9 @@ export class Mill {
     use(4); { const P = place('trimsaw', XT); this.tip = P.tip; this.trims = [P.swingL, P.swingR]; [P.bladeL, P.bladeR].forEach((b, i) => spin(ride(b, this.trims[i]), 'x', 26)); } table(2.05, 4.62, .74); for (const x of [-1.62, 1.62]) solid(XT + x - .13, -.2, LINE - .87, XT + x + .13, 2, LINE - .33); solid(XT + 1.4, -.2, LINE + .42, XT + 1.6, 1.4, LINE + .60); floorPile(XT - 1.2, LINE - .75, .3, .12, L.WOOD, 1.1);
 
     // ---- 6. planer: rollers pull each board under a spinning cutter head, shavings go up the hood
-    use(5); { const P = place('planer', XP); spin(P.feed0, 'z', -9); spin(P.feed1, 'z', -9); spin(P.head, 'z', 30); } table(4.7, XP - .55); table(XP + .55, 9.95); solid(XP - .56, -.2, LINE - .56, XP + .56, 1.75, LINE + .56); floorPile(XP, LINE - 3.88, .62, 1.0, L.WOOD, 1.25);
+    use(5); { const P = place('planer', XP); spin(P.feed0, 'z', -9); spin(P.feed1, 'z', -9); spin(P.head, 'z', 30); } table(4.7, XP - .55); table(XP + .55, 9.95); solid(XP - .56, -.2, LINE - .56, XP + .56, 1.75, LINE + .56); 
+    // the pipe of the planer blows the sawdust into a barrel
+    this.heap = place('barrel', XP, LINE - 3.90).dust; solid(XP - .38, -.2, LINE - 4.28, XP + .38, .97, LINE - 3.52); this.fill(0);
     use(9); stand(XS, ZS); for (const x of [-.8, .8]) w.box(XS + x, .80, (LINE + ZS) / 2 - .02, .07, .05, 1.35, L.STEEL, 2, { tint: .8 }, [.42, 0, 0]);
 
     // ---- 7. stacker: a travelling lifter that carries finished boards to the stack
@@ -162,8 +165,10 @@ export class Mill {
   topClear() { return !this.items.some(i => i.s === 0 && i.z > -2.95 - GAP); }
   load(sp = 0) { if (!this.own || this.queued() >= 4 || !this.topClear()) return false; const it = this.item(sp); it.z = -2.95; it.roll = 0; this.items.push(it); this.pose(); this.ev.play('split'); this.ev.dirty(); return true; }
   setOn(v) { this.on = v; this.ev.play(v ? 'steam' : 'click'); }
-  save() { return { on: this.on, items: this.items.map(i => [i.s, i.s === 5 ? i.done || 0 : 0, i.sp, i.last]), own: this.own, make: this.make, outs: this.outs.map(o => pack(o.list)) }; }
-  restore(q) { if (!q) return; if (this.own && q.make >= 1 && q.make <= Math.min(5, this.own)) this.make = q.make;
+  // how full the sawdust barrel is, from 0 to 1. A full one only stays full, it never stops the mill.
+  fill(v) { this.sawdust = cl(v); const y = lerp(.10, .87, this.sawdust ** .6), r = .275 + .085 * (1 - ((y - .48) / .48) ** 2); this.heap.position.y = y; this.heap.scale.set(r, .4 + .6 * this.sawdust, r); this.heap.visible = this.sawdust > 0; }
+  save() { return { dust: +this.sawdust.toFixed(3), on: this.on, items: this.items.map(i => [i.s, i.s === 5 ? i.done || 0 : 0, i.sp, i.last]), own: this.own, make: this.make, outs: this.outs.map(o => pack(o.list)) }; }
+  restore(q) { if (!q) return; this.fill(+q.dust || 0); if (this.own && q.make >= 1 && q.make <= Math.min(5, this.own)) this.make = q.make;
     (q.outs || []).forEach((s, i) => { const o = this.outs[i]; if (o) o.list = unpack(s).slice(0, o.cap); }); this.outs[0].list.forEach((q, i) => q.z = ROLL_END - i * .53); if (this.own !== 5) this.outs[2].list = []; this.drawOuts(); if (!this.own) return;
     this.on = !!q.on; this.pow = this.on ? 1 : 0; for (const [s, d, sp, last] of (q.items || []).slice(0, 9)) if (s === OUT ? last >= 1 && last < 5 : STAGES[s] && s <= this.own) { const it = this.item(SPECIES[sp] ? sp : 0); it.last = s ? Math.max(s === OUT ? 1 : s, Math.min(last || 5, this.own, 5)) : 0; it.s = s; it.z = -2.95; if (s === 5) { it.done = d; it.t = d * SLIDE; } this.items.push(it); } this.settle(); this.pose(); }
   get full() { return this.own >= ALL && (this.make === PLANK || this.items.some(i => i.last === PLANK)) && (!this.pal || this.pal.n >= PALLET.size); }
@@ -219,7 +224,7 @@ export class Mill {
     if (it.s === 3) { const x = this.at(it).x; if (x + LEN / 2 > XG && x - LEN / 2 < XG) { now(.75); if (sp(.7)) e.chips([XG, LY - .2, LINE + (Math.random() - .5) * .3], [.1, -.6, .9], L.WOOD, 2, .6); if (sp(.2)) e.dust([XG, LY - .25, LINE + .4], [0, 0, 1], 1, 1); } }
     if (it.s === 4) { if (t > 2.3 && t < 3.0) { now(.8); if (sp(.8)) for (const s of [-1, 1]) e.chips([XT + s * 1.2, LY, LINE + .1], [s * .3, .2, 1], L.WOOD, 1, .6); } if (t > 3.3) this.once(it, 'ends', () => e.play('thunk')); if (t > 1.9) this.once(it, 'tip', () => e.play('wood')); }
     if (it.s === OUT) { if (it.last < 3) { if (t > LEAVE[it.last] - .5) this.once(it, 'off', () => e.play('wood')); } else for (let i = 0; i < N; i++) if (this.hop(it, i) >= 1) this.once(it, 'h' + i, () => e.play('plank')); }
-    if (it.s === 5) { for (let i = 0; i < N; i++) { const a = t - i * SLIDE, x = lerp(XT, XS, cl(a / (SLIDE - .1))); if (a > 0 && a < SLIDE - .1 && x + 1.2 > XP && x - 1.2 < XP) { now(.6); if (sp(.5)) e.chips([XP + .1, 1.62 - 0, LINE + .3], [.2, .5, .9], L.WOOD, 1, .5); if (sp(.3)) e.chips([XP, 1.45, LINE - 3.75], [0, -1, 0], L.WOOD, 1, .6); } if (a - SLIDE > 1.55 && i >= (it.done || 0)) { it.done = i + 1; if (this.own > 5) this.yard.add(this.pal, [PLANK, it.sp]); else { this.outs[2].list.push([PLANK, it.sp]); this.drawOuts(); } e.play('plank'); e.board(); } } }
+    if (it.s === 5) { for (let i = 0; i < N; i++) { const a = t - i * SLIDE, x = lerp(XT, XS, cl(a / (SLIDE - .1))); if (a > 0 && a < SLIDE - .1 && x + 1.2 > XP && x - 1.2 < XP) { now(.6); if (sp(.5)) e.chips([XP + .1, 1.62 - 0, LINE + .3], [.2, .5, .9], L.WOOD, 1, .5); if (sp(.3)) e.chips([XP, 1.5, LINE - 3.9], [0, -1, 0], L.WOOD, 1, .6); } if (a - SLIDE > 1.55 && i >= (it.done || 0)) { it.done = i + 1; if (this.own > 5) this.yard.add(this.pal, [PLANK, it.sp]); else { this.outs[2].list.push([PLANK, it.sp]); this.drawOuts(); } this.fill(this.sawdust + 1 / BARREL); e.play('plank'); e.board(); } } }
   }
   // boards on their way from the line to the stand: how far board i has come, 0 to 1
   hop(it, i) { return cl((it.t - (it.last === 3 ? 1.75 : .3) - i * .24) / .85); }

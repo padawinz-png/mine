@@ -264,6 +264,38 @@ def planer():
     for p, a in (((0, 1.88, 0), 'y'), ((0, 2.35, 0), 'y'), ((0, 2.76, -.80), 'z'), ((0, 2.76, -2.10), 'z'), ((0, 2.76, -3.40), 'z'), ((0, 2.3, -3.90), 'y')): m.lathe([(.13, -.022), (.155, -.018), (.155, .018), (.13, .022)], GREYST, p, 22, a); ring_bolts(m, tuple(np.array(p) + np.array([0, .018 * (a == 'y'), .018 * (a == 'z')])), .143, 8, a, .008, h=.010)
     m.warp = None; bed(m, -1.18, -.60, 2, y=.96); rollers(m, (-1.0, -.74), 1.075, .055, .48); bed(m, .60, 4.0, 4, y=.96); rollers(m, np.arange(.78, 4.0, .40), 1.075, .055, .48); m.warp = lift; gauge(m, (-.24, 1.20, .475), .05); m.box((-.36, .58, .44), (.10, .16, .06), IRON, .012); [m.cyl((-.36, .55 + i * .06, .47), (-.36, .55 + i * .06, .485), .018, c, n=10) for i, c in enumerate((RED, GLOWG))]; return M
 
+# ---------------------------------------------------------------- oak barrel below the end of the planer's pipe, x = 0, z = 0 in its middle
+BH = .96; barrel_r = lambda y: .315 + .085 * (1 - ((y - BH / 2) / (BH / 2)) ** 2)          # how wide it is outside at a height
+def barrel():
+    M = Machine(); m = M.part('body'); n = 16 if kit.FAR else 20; K = 4 if kit.FAR else 6; rnd = np.random.RandomState(5); t = .024; lay, col, rep = mat(2, (.80, .56, .34), 1.5); gap = 0 if kit.FAR else .03
+    def quad(q, uv, k):
+        a, b, c, d = (np.array(v) for v in q); N = np.cross(b - a, c - a); N = N / np.linalg.norm(N)
+        for i in (0, 1, 2, 0, 2, 3): m.P.append(tuple(q[i])); m.N.append(tuple(N)); m.U.append(uv[i]); m.C.append(tuple(v * k for v in col)); m.L.append(lay)
+    for i in range(n):          # staves, a dark joint between two of them
+        a0, a1 = (i + gap) / n * 2 * PI, (i + 1 - gap) / n * 2 * PI; k = rnd.uniform(.78, 1.08); u0 = rnd.uniform(0, 4); w = 2 * PI * .36 / n * rep; pt = lambda a, y, d: (math.sin(a) * (barrel_r(y) - d), y, math.cos(a) * (barrel_r(y) - d))
+        for j in range(K):
+            y0, y1 = BH * j / K, BH * (j + 1) / K; uv = [(u0, y0 * rep), (u0 + w, y0 * rep), (u0 + w, y1 * rep), (u0, y1 * rep)]; quad([pt(a0, y0, 0), pt(a1, y0, 0), pt(a1, y1, 0), pt(a0, y1, 0)], uv, k)
+            if not kit.FAR: b0, b1 = a1, a0 + 2 * PI / n + .06 / n * PI; quad([pt(b0, y0, .008), pt(b0 + .06 * 2 * PI / n, y0, .008), pt(b0 + .06 * 2 * PI / n, y1, .008), pt(b0, y1, .008)], uv, .25)
+            if y1 > BH * .3: quad([pt(a1, y0, t), pt(a0, y0, t), pt(a0, y1, t), pt(a1, y1, t)], uv, k * .7)
+        quad([pt(a0, BH, 0), pt(a1, BH, 0), pt(a1, BH, t), pt(a0, BH, t)], [(u0, 0), (u0 + w, 0), (u0 + w, .05), (u0, .05)], k * 1.1)
+    m.lathe([(0, .05), (.33, .05)][::-1], WOODB, (0, 0, 0), 16, 'y')
+    for y, h in ((.055, .05), (.27, .042), (.69, .042), (.905, .05)):          # iron hoops with a rivet
+        if kit.FAR:
+            lay, col = GREYST[:2]
+            for i in range(n): a0, a1 = i / n * 2 * PI, (i + 1) / n * 2 * PI; quad([pt(a0, y - h / 2, -.010), pt(a1, y - h / 2, -.010), pt(a1, y + h / 2, -.010), pt(a0, y + h / 2, -.010)], [(0, 0), (.1, 0), (.1, .1), (0, .1)], 1)
+            continue
+        m.lathe([(barrel_r(y - h / 2) - .002, y - h / 2), (barrel_r(y - h / 2) + .006, y - h / 2), (barrel_r(y + h / 2) + .006, y + h / 2), (barrel_r(y + h / 2) - .002, y + h / 2)], GREYST, (0, 0, 0), 24, 'y')
+        a = .6 + y; [m.ball(((barrel_r(y) + .007) * math.sin(a + q), y, (barrel_r(y) + .007) * math.cos(a + q)), .009, BRIGHT) for q in (0, .07)]
+    # the sawdust: a heap with a radius of 1, the game sets how high it lies and how wide it is
+    d = M.part('dust'); lay, col, rep = mat(5, (.86, .50, .21), 1.0); R_ = (0, .3, .62, .86, 1.0); n = 18; top = lambda i, j: .17 * (1 - R_[j] ** 1.6) + (.018 * math.sin(i * 2.4 + j * 1.9) * (j % 4 > 0)); g = lambda i, j: (math.sin(i / n * 2 * PI) * R_[j], top(i % n if j else 0, j), math.cos(i / n * 2 * PI) * R_[j]); m = d
+    nn = lambda p: (lambda v: tuple(v / np.linalg.norm(v)))(np.array((p[0] * .45, 1, p[2] * .45)))
+    for i in range(n):
+        for j in range(4):
+            q = [g(i, j), g(i, j + 1), g(i + 1, j + 1), g(i + 1, j)]
+            for e in ((0, 1, 2), (0, 2, 3)) if j else ((0, 1, 2),):
+                for c in e: m.P.append(q[c]); m.N.append(nn(q[c])); m.U.append((q[c][0] * .55, q[c][2] * .55)); m.C.append(col); m.L.append(lay)
+    return M
+
 # ---------------------------------------------------------------- 7. board stacker, x = 0 in the middle of the pallet
 def stacker():
     M = Machine(); m = M.part('body'); z0, z1 = -.55, 2.77; Hh = 2.5
@@ -320,7 +352,7 @@ def table3(): M = Machine(); m = M.part('body'); bed(m, -1.25, 1.32, 3); rollers
 def shop():
     M = Machine(); put(M.part('pulley'), pulley(1, 1), (0, 0, 0), 'x'); b = M.part('leverbase'); b.box((0, .03, 0), (.36, .06, .34), GREEN, .014); b.box((0, .52, 0), (.20, .94, .16), GREEN, .02, 2, taper=(.8, .85)); b.box((0, 1.05, 0), (.28, .20, .22), IRON, .025); plaque(b, (0, .74, .078), .13, .08); bolts(b, [(x, .06, z) for x in (-.14, .14) for z in (-.13, .13)], (0, 1, 0), .014); gauge(b, (-.02, 1.05, .11), .055)
     l = M.part('lever'); l.cyl((-.03, 0, 0), (.03, 0, 0), .05, REDP, n=14); l.cyl((0, 0, 0), (0, .34, 0), .014, BRIGHT, n=8); l.cyl((0, .32, 0), (0, .44, 0), .022, OAK, n=10); l.ball((0, .45, 0), .026, REDP); return M
-MACHINES = {'table1': table1, 'table1b': table1b, 'table3': table3, 'shop': shop, 'deck': deck, 'debarker': debarker, 'headsaw': headsaw, 'gangsaw': gangsaw, 'trimsaw': trimsaw, 'planer': planer, 'stacker': stacker, 'engine': engine}
+MACHINES = {'table1': table1, 'table1b': table1b, 'table3': table3, 'shop': shop, 'deck': deck, 'debarker': debarker, 'headsaw': headsaw, 'gangsaw': gangsaw, 'trimsaw': trimsaw, 'planer': planer, 'barrel': barrel, 'stacker': stacker, 'engine': engine}
 def pack(k, m, ao):
     p, n, u, c, L = (np.array(v) for v in (m.P, m.N, m.U, m.C, m.L)); u = u.reshape(-1, 3, 2); u = (u - np.floor(u.min(1, keepdims=True))).reshape(-1, 2)
     w = np.sin(p[:, 0] * 7.1 + 1.3) * np.sin(p[:, 1] * 9.3) * np.sin(p[:, 2] * 8.7 + .6); low = (np.clip(.5 - p[:, 1] * .8 + .2 * w, 0, .5) * .55 if k == 'body' else np.zeros(len(p))) + np.clip(n[:, 1], 0, 1) * (.05 + .04 * w); low = low * np.where(np.isin(L, [LAMP, GLASS, CHROME]), .25, 1)

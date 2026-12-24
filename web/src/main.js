@@ -332,7 +332,7 @@ export const api = {
   S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, yard: () => yard, loadLog, toggleMill, swapTool, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,
   version: () => { try { return native ? native.version() : (window.BUILD || 'dev'); } catch { return 'dev'; } },
   addMoney(n) { inv.money = Math.max(0, inv.money + n); hud(); save(); }, clearInv() { inv.money = inv.felled = inv.hits = 0; yard.rack = []; yard.fillRack(); yard.bunk = []; yard.drawBunk(); yard.bpal.list = []; yard.fill(yard.bpal); hud(); save(); }, addLogs(n) { for (let i = 0; i < n; i++) if (!yard.store([LOG_K, anyWood()])) break; shadowDirty = true; hud(); save(); }, fillPallet(n) { if (mill.pal) yard.setN(mill.pal, n); shadowDirty = true; hud(); save(); },
-  setOwn, office: () => office, newOffers() { inv.offers = []; stockOffers(); save(); },
+  setOwn, fillBarrel(v) { mill.fill(v); save(); }, office: () => office, newOffers() { inv.offers = []; stockOffers(); save(); },
   fillBay() { if (yard.locked) return; while (yard.bunk.length < BUNK_MAX) yard.bunk.push([yard.bunk.length % 3 === 2 ? 1 : 0, anyWood()]); yard.drawBunk(); yard.setN(yard.bpal, 40); shadowDirty = true; hud(); save(); },
   fillOrder() { const o = inv.orders[0]; if (!o || yard.locked) return; for (let n = o.n - yard.forOrder(o).length; n > 0; n--) { const q = [o.k, Math.max(0, o.sp)]; if (flat(o.k)) { if (yard.bpal.n < PALLET.max) yard.add(yard.bpal, q); } else if (yard.bunk.length < BUNK_MAX) yard.bunk.push(q); } yard.drawBunk(); shadowDirty = true; hud(); save(); },
   callTruck() { if (yard.truck.busy) return; const g = yard.goods(); if (g.length) callTruck(g); },
