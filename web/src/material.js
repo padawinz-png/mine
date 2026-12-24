@@ -11,13 +11,14 @@ async function loadFoliage(renderer, src) {
   for (let i = 0; i < 8; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.clearRect(0, 0, S, S); g.drawImage(im, (i % 4) * S, (i >> 2) * S, S, S, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data, m = [0, 0, 0]; let n = 0; for (let k = 0; k < d.length; k += 4) if (d[k + 3] > 200) { n++; for (let q = 0; q < 3; q++) m[q] += d[k + q]; } for (let k = 0; k < d.length; k += 4) if (d[k + 3] < 24) for (let q = 0; q < 3; q++) d[k + q] = m[q] / n; data.set(d, i * S * S * 4); }
   const t = new THREE.DataArrayTexture(data, S, S, 8); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
 }
-export async function loadTextures(renderer, alb, nrm, fol) {
-  const mk = async (src, cs) => {
+// a picture with four square tiles in each row becomes a stack of repeating textures
+export async function arrayTexture(renderer, src, cs) {
     const im = await load(src), S = im.width / 4, N = 4 * Math.round(im.height / S), c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(S * S * 4 * N);
     for (let i = 0; i < N; i++) { g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(im, (i % 4) * S, (i >> 2) * S, S, S, 0, 0, S, S); data.set(g.getImageData(0, 0, S, S).data, i * S * S * 4); }
     const t = new THREE.DataArrayTexture(data, S, S, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.colorSpace = cs; t.needsUpdate = true; return t;
-  };
-  shared.tAlb.value = await mk(alb, THREE.SRGBColorSpace); shared.tNrm.value = await mk(nrm, THREE.NoColorSpace); shared.tFol.value = await loadFoliage(renderer, fol);
+}
+export async function loadTextures(renderer, alb, nrm, fol) {
+  shared.tAlb.value = await arrayTexture(renderer, alb, THREE.SRGBColorSpace); shared.tNrm.value = await arrayTexture(renderer, nrm, THREE.NoColorSpace); shared.tFol.value = await loadFoliage(renderer, fol);
 }
 const swap = (s, [a, b]) => { if (!s.includes(a)) throw new Error('shader: ' + a); return s.replace(a, b); };
 export function makeMaterial(opt = {}, { wind = false, gloss = false, leafy = false } = {}) {

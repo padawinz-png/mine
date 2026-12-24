@@ -66,6 +66,7 @@ export class Atv {
     const x = (this.x + this.cx) / 2 || this.x, z = (this.z + this.cz) / 2 || this.z, y = this.car.position.y, near = this.near = []; const T = this.yard.truck;
     for (const t of this.forest.trees) { if (t.gone || Math.abs(t.x - x) > 7 || Math.abs(t.z - z) > 7) continue; let tall = !t.bodies; if (t.bodies) for (const b of t.bodies) if (b.state === 'stand' && this.forest.top(b) > .3) tall = true; if (tall) near.push({ x: t.x, z: t.z, r: t.R }); }
     for (const b of this.solids) if (b.max[1] > y + .34 && b.min[1] < y + 1.4 && b.min[0] < x + 8 && b.max[0] > x - 8 && b.min[2] < z + 8 && b.max[2] > z - 8) near.push(b);
+    if (this.npc && this.npc.shown) near.push({ x: this.npc.x, z: this.npc.z, r: .22 });
     if (T.s === 'go' || T.s === 'come') { const a = T.root.rotation.y, o = T.root.position; for (let q = -3.8; q <= 5.6; q += 1.3) near.push({ x: o.x + Math.cos(a) * q, z: o.z - Math.sin(a) * q, r: 1.25 }); }
   }
   // pushes the two out of what they stand in; returns how deep the deepest contact was

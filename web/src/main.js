@@ -4,6 +4,7 @@ import { Forest, SPECIES } from './trees.js';
 import { makeHands } from './hands.js';
 import { Mill } from './mill.js';
 import { Pellets } from './pellets.js';
+import { Npc, HOME } from './npc.js';
 import { Atv, ATV_PRICE, PARK, HOLD, sort } from './atv.js';
 import { Yard, PALLET, RACK_MAX, BUNK_MAX, ARMFUL, BAGS } from './yard.js';
 import { onPallet, MACHINES, PELLET_LINE, BAG, BARK_SACK, DUST_SACK, BEAM, loose, ALL, KINDS, WOODS, LOG_K, PLANK, ROUGH, nameOf, cap, flat, worth, makeOrder, goodOrder, unpack, pack } from './goods.js';
@@ -18,7 +19,7 @@ import { ss } from './noise.js';
 
 const $ = id => document.getElementById(id), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const native = window.Android || null;
-export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, tall: 1.7, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, night: 1, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, treeQ: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, truckSpeed: 1, atvSpeed: 1, autoLoad: false, pallet: 40 };
+export const DEFAULTS = { speed: 3.8, jump: 4.6, gravity: 12, reach: 2.5, fov: 62, tall: 1.7, sens: 1, invert: false, fly: false, power: .09, swing: 1, autoMine: false, oneHit: false, mark: false, lamp: false, lampPower: 1, tod: 10.2, night: 1, cycle: false, fog: 1, fullbright: false, wire: false, scale: 1, autoScale: true, shadows: 2, grass: 1, treeQ: 1, stats: false, volume: .8, vibrate: true, colliders: false, millSpeed: 1, truckSpeed: 1, atvSpeed: 1, npc: true, autoLoad: false, pallet: 40 };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { log('Save failed: ' + e.message); return false; } }, del(k) { try { localStorage.removeItem(k); } catch { } } };
 export const logs = []; export function log(m) { logs.push(new Date().toTimeString().slice(0, 8) + '  ' + m); if (logs.length > 200) logs.shift(); }
 window.addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.lineno || '?'))); window.addEventListener('unhandledrejection', e => log('ERROR ' + (e.reason && e.reason.message || e.reason)));
@@ -34,7 +35,7 @@ const START = [.6, 0, 5.2, .06, .02];
 const P = { x: START[0], y: 0, z: START[2], vx: 0, vy: 0, vz: 0, yaw: START[3], pitch: START[4], ground: false, bob: 0, step: 0 };
 if (saved.v >= 2 && Array.isArray(saved.pos) && saved.pos.length === 5 && saved.pos.every(Number.isFinite)) [P.x, P.y, P.z, P.yaw, P.pitch] = saved.pos;
 
-let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matLeaf, matTool, shed, hut, mill, pel, atv, yard, hands, saw, shoulder, plants, office, pm, envRT, marks, boxes;
+let renderer, scene, cam, vm, vmCam, tool, forest, sky, sun, hemi, lamp, lantern, vSun, vHemi, vLamp, mat, matGrass, matDS, matLeaf, matTool, shed, hut, mill, pel, atv, npc, yard, hands, saw, shoulder, plants, office, pm, envRT, marks, boxes;
 let ready = false, paused = false, time = 0, shadowDirty = true, lastShadow = new THREE.Vector3(1e9), sunVis = 1, dynScale = 1;
 const input = { mx: 0, my: 0, mine: false, jump: false, up: false, down: false, keys: {} };
 
@@ -56,12 +57,12 @@ async function init() {
   log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.left() + ' trees left');
   sky = buildSky(); sky.renderOrder = 1000; scene.add(sky);      // last, so that only the sky that shows is painted
  
-  sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target); const up = sun.shadow.updateMatrices; sun.shadow.updateMatrices = function (l) { forest.shade(true); mill.shade(true); pel.shade(true); atv.shade(true); up.call(this, l); };
+  sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target); const up = sun.shadow.updateMatrices; sun.shadow.updateMatrices = function (l) { forest.shade(true); mill.shade(true); pel.shade(true); atv.shade(true); npc.shade(true); up.call(this, l); };
   hemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); scene.add(hemi); lamp = new THREE.SpotLight(0xffe2b8, 0, 28, 1.0, .85, .65); scene.add(lamp, lamp.target); lantern = new THREE.PointLight(0xffa24a, 0, 11, 1.6); scene.add(lantern);
   vSun = new THREE.DirectionalLight(0xffffff, 3); vHemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); vLamp = new THREE.PointLight(0xffe2b8, 0, 6, 1); vLamp.position.set(0, .15, .1); vm.add(vSun, vSun.target, vHemi, vLamp);
-  buildTool(); buildHands(); setupAtv(); buildParticles(); pm = new THREE.PMREMGenerator(renderer); applyTime(true); applySettings();
+  buildTool(); buildHands(); setupAtv(); npc = new Npc({ solids: shed.colliders, forest, dirty() { shadowDirty = true; } }); await npc.load(renderer); atv.npc = npc; scene.add(npc.group); npc.push(P, RAD); buildParticles(); pm = new THREE.PMREMGenerator(renderer); applyTime(true); applySettings();
   addEventListener('resize', resize); resize(); setupInput(); hud();
-  window.__game = { S, P, inv, forest, mill, pel, atv, yard, scene, cam, vmCam, renderer, input, THREE, hit, step, render, api, shed, tool: () => tool, setTool(t) { swingT = t; struck = false; }, stats };
+  window.__game = { S, P, inv, forest, mill, pel, atv, npc, yard, scene, cam, vmCam, renderer, input, THREE, hit, step, render, api, shed, tool: () => tool, setTool(t) { swingT = t; struck = false; }, stats };
   setLoad(.97, 'Sharpening the axe'); await tick(); renderer.compile(scene, cam); step(1 / 60); render();
   office = initOffice({ inv, own: () => mill.own, plant: () => inv.plant, buyPlant, buyAtv, callAtv, have: o => yard.forOrder(o).length, buy: buyMachine, accept: takeOrder, cancel(i) { inv.orders.splice(i, 1); play('click'); hud(); save(); }, refresh() { inv.offers = []; stockOffers(); nextOffers = Date.now() + 90000; play('click'); save(); }, wait: () => Math.max(0, Math.ceil((nextOffers - Date.now()) / 1000)), make: () => mill.last, setMake, closed() { paused = false; play('click'); } });
   initDebug(api); ready = true; $('load').classList.add('gone'); setTimeout(() => $('load').remove(), 700); log('Ready. Version ' + api.version());
@@ -274,7 +275,7 @@ function animBits(dt) {
 const RAD = .27, STEP = .62;
 function floorAt(x, z) { let h = groundH(x, z); const l = Math.max(forest.floor(x, z, P.y), yard.floor(x, z, P.y)); if (l > h && l < P.y + STEP + .15) h = l; for (const b of shed.colliders) if (x > b.min[0] - .1 && x < b.max[0] + .1 && z > b.min[2] - .1 && z < b.max[2] + .1 && b.max[1] < P.y + STEP && b.max[1] > h) h = b.max[1]; return h; }
 function collide() {
-  forest.push(P); atv.push(P, RAD);
+  forest.push(P); atv.push(P, RAD); npc.push(P, RAD);
   if (yard.push && yard.push.lag >= 1) { const cx = P.x - Math.sin(P.yaw) * 1.95, cz = P.z - Math.cos(P.yaw) * 1.95; for (const b of shed.colliders) { if (b.max[1] < .3 || b.min[1] > 1) continue; const dx = cx - clamp(cx, b.min[0], b.max[0]), dz = cz - clamp(cz, b.min[2], b.max[2]), d = Math.hypot(dx, dz); if (d < .7 && d > 1e-4) { P.x += dx / d * (.7 - d); P.z += dz / d * (.7 - d); } } }      // the pallet in front bumps into things too
   for (const b of shed.colliders) { if (P.y + STEP > b.max[1] || P.y + 1.7 < b.min[1]) continue; const cx = clamp(P.x, b.min[0], b.max[0]), cz = clamp(P.z, b.min[2], b.max[2]), dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < RAD) { if (d > 1e-4) { P.x += dx / d * (RAD - d); P.z += dz / d * (RAD - d); } else { const e = [P.x - b.min[0], b.max[0] - P.x, P.z - b.min[2], b.max[2] - P.z], i = e.indexOf(Math.min(...e)); if (i === 0) P.x = b.min[0] - RAD; if (i === 1) P.x = b.max[0] + RAD; if (i === 2) P.z = b.min[2] - RAD; if (i === 3) P.z = b.max[2] + RAD; } } }
 }
@@ -293,7 +294,7 @@ function move(dt) {
   }
   const r = Math.hypot(P.x, P.z); if (r > EDGE) { P.x *= EDGE / r; P.z *= EDGE / r; } if (!Number.isFinite(P.x + P.y + P.z)) { log('Position was lost, returned to the start'); teleport('start'); }
 }
-function teleport(w) { if (atv.riding) getOff(); const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], bay: [10.6, 0, 3.6, 3.14, -.05], office: [SPOT.pc.x - 1.0, 0, SPOT.pc.z, -1.57, -.25], truck: [3.6, 0, 6.4, -2.1, .02], hut: [HUT.x + 1.9, 0, HUT.door, 1.35, -.12], lever: [1.6, 0, -2.6, 0, -.2], pellets: [-1.0, 0, -13.6, 0, -.08], stacker: [11.2, 0, -5.4, 1.2, -.25], atv: [atv.seat.x - .2, 0, atv.seat.z + 1.5, 0, -.3], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
+function teleport(w) { if (atv.riding) getOff(); const n = forest.near({ x: 40, z: -30 }, 1)[0], t = { start: START, bench: [shed.bench.x, 0, shed.bench.z + 1.5, 0, -.35], saw: [-6.2, 0, -3.0, .1, -.25], deck: [SPOT.deck.x, 0, SPOT.deck.z + 1.1, 0, -.15], rack: [SPOT.rack.x, 0, SPOT.rack.z + 1, 0, -.1], bay: [10.6, 0, 3.6, 3.14, -.05], office: [SPOT.pc.x - 1.0, 0, SPOT.pc.z, -1.57, -.25], truck: [3.6, 0, 6.4, -2.1, .02], hut: [HUT.x + 1.9, 0, HUT.door, 1.35, -.12], lever: [1.6, 0, -2.6, 0, -.2], pellets: [-1.0, 0, -13.6, 0, -.08], stacker: [11.2, 0, -5.4, 1.2, -.25], npc: [npc.x + Math.sin(npc.h) * 2.2, 0, npc.z + Math.cos(npc.h) * 2.2, npc.h, -.05], atv: [atv.seat.x - .2, 0, atv.seat.z + 1.5, 0, -.3], forest: n ? [n.x + 1.7, 0, n.z + 1.7, .785, 0] : [40, 0, -30, 0, 0] }; [P.x, P.y, P.z, P.yaw, P.pitch] = t[w]; P.y = groundH(P.x, P.z) + .05; P.vx = P.vy = P.vz = 0; shadowDirty = true; }
 
 // ---------- time of day
 const C = h => new THREE.Color(h), mixC = (a, b, t) => C(a).lerp(C(b), t), sunDir = new THREE.Vector3();
@@ -311,12 +312,12 @@ function shineEnv(day) {
   const s = new THREE.Scene(), l = .10 + .90 * day, col = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * l, g * l, b * l), side: THREE.DoubleSide, fog: false }), own = [], add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); s.add(o); own.push(g, m); };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), sky.material); s.add(dome); own.push(dome.geometry); add(new THREE.CircleGeometry(8.5, 24).rotateX(-Math.PI / 2), col(.17, .14, .105), 0, -.9, 0);
   for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * Math.PI, h = 2.3 + 1.1 * Math.sin(i * 7.3), k = .7 + .5 * Math.sin(i * 3.1) ** 2; add(new THREE.ConeGeometry(.75, h, 5), col(.045 * k, .085 * k, .030 * k), Math.cos(a) * 7, h / 2 - .9, Math.sin(a) * 7); }
-  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); mill.shine(shineRT.texture); hut.shine(shineRT.texture); pel.shine(shineRT.texture); atv.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
+  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); mill.shine(shineRT.texture); hut.shine(shineRT.texture); pel.shine(shineRT.texture); atv.shine(shineRT.texture); npc.mat.envMap = shineRT.texture; if (o) o.dispose(); for (const g of own) g.dispose();
 }
 function applySettings() {
 PALLET.size = S.pallet; if (mill && yard) hud(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS, matLeaf]) m.wireframe = S.wire; setVolume(S.volume);
   const ms = [0, 1024, 2048][S.shadows]; sun.castShadow = ms > 0; if (ms && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } shadowDirty = true;
-  for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass); $('stats').style.display = S.stats ? 'block' : 'none'; $('down').style.display = S.fly ? 'flex' : 'none'; $('lamp').classList.toggle('on', S.lamp); setMarks(); setBoxes(); resize(); store.set('lumber.settings', S);
+  for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass); $('stats').style.display = S.stats ? 'block' : 'none'; $('down').style.display = S.fly ? 'flex' : 'none'; $('lamp').classList.toggle('on', S.lamp); setMarks(); setBoxes(); if (npc.shown !== S.npc) npc.show(S.npc); resize(); store.set('lumber.settings', S);
 }
 function setMarks() { if (marks) { scene.remove(marks); marks.geometry.dispose(); marks.material.dispose(); marks = null; } if (!S.mark) return; const p = []; for (const t of forest.trees) if (!t.bodies) p.push(t.x, t.y + 1.6, t.z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); marks = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffc233, size: 9, sizeAttenuation: false, depthTest: false, transparent: true, fog: false })); marks.renderOrder = 5; scene.add(marks); }
 function setBoxes() { if (boxes) { scene.remove(boxes); boxes = null; } if (!S.colliders) return; boxes = new THREE.Group(); for (const b of shed.colliders) boxes.add(new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...b.min), new THREE.Vector3(...b.max)), b.kind === 'wood' ? 0xffaa33 : 0x55ccff)); scene.add(boxes); }
@@ -331,7 +332,7 @@ function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
   move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P, S.treeQ)) shadowDirty = true; mill.detail(P); if (mill.update(dt, S.millSpeed, P) && P.x * P.x + P.z * P.z < 2500 && (millShadow -= dt) < 0) { millShadow = .15; shadowDirty = true; } pel.detail(P); if (pel.update(dt, S.millSpeed, P) && (millShadow -= dt) < 0) { millShadow = .15; shadowDirty = true; } plantSound(pel.pow, pel.load, 1 / (1 + Math.hypot(Math.max(0, Math.abs(P.x) - 8), P.z - PLANT.line) * .16)); if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P, S.truckSpeed) && (millShadow -= dt) < 0) { millShadow = .1; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + S.tall - .12 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
-  if (atv.riding) { const e = atv.eye(S.tall, P.yaw); cam.position.copy(e.p); cam.rotation.x += e.pitch; cam.rotation.z += e.roll; cam.updateMatrixWorld(); } atv.detail(P); atvSound(atv.rev, atv.thr);
+  if (atv.riding) { const e = atv.eye(S.tall, P.yaw); cam.position.copy(e.p); cam.rotation.x += e.pitch; cam.rotation.z += e.roll; cam.updateMatrixWorld(); } P.eye = S.tall - .12; npc.update(dt, P); atv.detail(P); atvSound(atv.rev, atv.thr);
   animHeld(dt); animBits(dt);
   hut.update(dt, P, millEvents.smoke, play); const q = cam.position, home = hut.inside(q.x, q.z), roof = inPlant(q.x, q.z, .2) ? PLANT : SHED, under = home || (roof === PLANT || inShed(q.x, q.z, .2)) && q.y < 4, lit = home ? .1 : under && !(q.z + sunDir.z / sunDir.y * 1.6 > roof.z + roof.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
   const dark = 1 - ss(4, 8, S.tod) * ss(20.5, 17.5, S.tod); renderer.toneMappingExposure = 1.02;
@@ -344,7 +345,7 @@ function step(dt) {
 function render() {
   const q = cam.position; if (sun.castShadow && (shadowDirty || lastShadow.distanceToSquared(q) > 4)) { lastShadow.copy(q); cam.getWorldDirection(D); const cx = q.x + D.x * 9, cz = q.z + D.z * 9; sun.target.position.set(cx, q.y, cz); sun.position.set(cx, q.y, cz).addScaledVector(sunDir, 75); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   if (!sun.castShadow) { sun.position.copy(q).addScaledVector(sunDir, 75); sun.target.position.copy(q); }
-  renderer.info.reset(); renderer.clear(); renderer.render(scene, cam); forest.shade(false); mill.shade(false); pel.shade(false); atv.shade(false); renderer.clearDepth(); renderer.render(vm, vmCam); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
+  renderer.info.reset(); renderer.clear(); renderer.render(scene, cam); forest.shade(false); mill.shade(false); pel.shade(false); atv.shade(false); npc.shade(false); renderer.clearDepth(); renderer.render(vm, vmCam); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
 }
 let lt = 0, acc = 0, fr = 0;
 function loop(t) {
@@ -376,6 +377,7 @@ export const api = {
   S, P, inv, logs, stats, native, store, log, save, teleport, applySettings, applyTime, hud, forest: () => forest, mill: () => mill, yard: () => yard, loadLog, toggleMill, swapTool, play, pause: v => paused = v, isPaused: () => paused, renderer: () => renderer,
   version: () => { try { return native ? native.version() : (window.BUILD || 'dev'); } catch { return 'dev'; } },
   addMoney(n) { inv.money = Math.max(0, inv.money + n); hud(); save(); }, clearInv() { inv.money = inv.felled = inv.hits = 0; yard.rack = []; yard.fillRack(); yard.bunk = []; yard.drawBunk(); yard.bpal.list = []; yard.fill(yard.bpal); hud(); save(); }, addLogs(n) { for (let i = 0; i < n; i++) if (!yard.store([LOG_K, anyWood()])) break; shadowDirty = true; hud(); save(); }, fillPallet(n) { if (mill.pal) yard.setN(mill.pal, n); shadowDirty = true; hud(); save(); },
+  npc: () => npc, npcCome(run) { npc.goTo([{ x: P.x - Math.sin(P.yaw) * 1.6, z: P.z - Math.cos(P.yaw) * 1.6 }], run); }, npcRound(run) { npc.goTo([{ x: 3.6, z: -1.8 }, { x: -1.5, z: -2.2 }, { x: -1.4, z: 3.0 }, { x: .4, z: 8.6 }, { x: 3.4, z: 5.6 }, HOME], run); npc.end = HOME.h; },
   setAtv, callAtv, atvHere() { if (!inv.atv) setAtv(true); if (atv.riding) return; atv.place(P.x + Math.cos(P.yaw) * 1.7, P.z - Math.sin(P.yaw) * 1.7, P.yaw + Math.PI / 2); save(); }, fillWagon(k, n) { if (!inv.atv) setAtv(true); atv.load = Array.from({ length: n }, (_, i) => [k, k === BAG ? 0 : k ? Math.floor(i / 9) % 4 : i % 4]); atv.draw(); hud(); save(); },
   setPlant, togglePlant, plantIn(k) { if (k === DUST_SACK ? pel.tip() : pel.put(k, 0)) saveSoon(); }, fillBark(v) { pel.bark = v; pel.levels(); save(); }, fillBags(n) { if (pel.pal) { pel.pal.list = Array.from({ length: n }, () => [BAG, 0]); yard.fill(pel.pal); } shadowDirty = true; save(); },
   setOwn, fillBarrel(v) { mill.fill(v); save(); }, office: () => office, newOffers() { inv.offers = []; stockOffers(); save(); },
