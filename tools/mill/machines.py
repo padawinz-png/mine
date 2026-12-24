@@ -13,8 +13,10 @@ PIVOT = {}
 # ---------------------------------------------------------------- pieces the machines share
 def side(m, P, x0, x1, c, bev=.014, **k): m.prism([(-z, y) for z, y in P], 0, x1 - x0, c, bev, 2, xf=T((x0, 0, 0)) @ RY, **k)          # an outline (z, y), thick along x
 def bolts(m, pts, d, r=.016, c=BRIGHT, h=.018):
+    if kit.FAR: return
     for p in pts: m.cyl(p, tuple(a + b * h for a, b in zip(p, d)), r, c, n=6, bev=0)
 def ring_bolts(m, c, r, n, axis, r1=.016, s=1, a0=.2, h=.018):
+    if kit.FAR: return
     for i in range(n):
         q, k = cs(a0 + i / n * 2 * PI); p = {'x': (c[0], c[1] + q * r, c[2] + k * r), 'z': (c[0] + q * r, c[1] + k * r, c[2]), 'y': (c[0] + q * r, c[1], c[2] + k * r)}[axis]; bolts(m, [p], [s * (axis == a) for a in 'xyz'], r1, h=h)
 def put(m, o, c, axis='z'): m.merge(o, T(c) @ (RY if axis == 'x' else Matrix.Identity(4)))
@@ -57,8 +59,10 @@ def handwheel(m, c, r, axis='z', s=1):
     for i in range(4): a, b = cs(i * PI / 2 + .4); o.cyl((0, 0, 0), (a * r * .95, b * r * .95, 0), .010, REDP, n=6)
     a, b = cs(1.2); o.cyl((a * r, b * r, 0), (a * r, b * r, .09 * s), .014, OAK, n=8); put(m, o, c, axis)
 def gauge(m, c, r=.06, d=(0, 0, 1)):
+    if kit.FAR: return
     v = V(c); n = V(d); m.cyl(c, tuple(v + n * .035), r, BRASS, n=18); m.cyl(tuple(v + n * .035), tuple(v + n * .038), r * .84, DIAL, n=18, bev=0); q = V((0, 1, 0)).cross(n); a = v + n * .042; m.cyl(tuple(a), tuple(a + (V((0, 1, 0)) * .8 + q * .6) * r * .7), .004, SOOT, n=4, bev=0)
 def plaque(m, c, w=.2, h=.09, d='z'):
+    if kit.FAR: return
     dm = (w, h, .008) if d == 'z' else (.008, h, w); m.box(c, dm, BRASS, 0); k = [(-1, -1), (1, 1), (-1, 1), (1, -1)]
     bolts(m, [(c[0] + (a * w * .42 if d == 'z' else .004), c[1] + b * h * .36, c[2] + (.004 if d == 'z' else a * w * .42)) for a, b in k], (0, 0, 1) if d == 'z' else (1, 0, 0), .006, h=.004)
 def blade(r, teeth, th=.006, hub=.16):
@@ -69,6 +73,7 @@ def blade(r, teeth, th=.006, hub=.16):
     for s in (-1, 1): m.cyl((0, 0, s * th / 2), (0, 0, s * (th / 2 + .022)), r * hub, BRIGHT, n=18); m.cyl((0, 0, s * .02), (0, 0, s * .05), r * hub * .4, IRON, n=6); ring_bolts(m, (0, 0, s * (th / 2 + .02)), r * hub * .72, 4, 'z', .010, s, h=.008)
     return m
 def chain(m, x0, x1, y, r, z, n):
+    if kit.FAR: return
     """a flat chain running round two sprockets"""
     L = 2 * (x1 - x0) + 2 * PI * r
     for k in range(n):
@@ -85,6 +90,7 @@ def sprocket(r, n=12, w=.03, col=REDP):
     m.prism(P, -w / 2, w / 2, col, 0, 1); m.cyl((0, 0, -w * 1.6), (0, 0, w * 1.6), r * .38, col, n=14); return m
 def rod(m, a, b, r, c=BRIGHT, n=10): m.cyl(a, b, r, c, n=n, bev=0)
 def spring(m, a, b, r, turns=7, c=IRON):
+    if kit.FAR: return
     a, b = V(a), V(b); d = b - a; u = d.normalized().orthogonal(); w = d.normalized().cross(u); N = turns * 7; m.tube([tuple(a + d * i / N + (u * math.cos(i / 7 * 2 * PI) + w * math.sin(i / 7 * 2 * PI)) * r) for i in range(N + 1)], r * .20, c, 5, 1)
 def post(m, x, z, h, w=.14, c=GREEN):
     """a rolled H column on a bolted foot plate"""
@@ -134,7 +140,7 @@ def debarker():
     r = M.part('ring', (0, LY, 0)); r.lathe([(.405, -.19), (.405, .19), (.33, .19), (.33, -.19), (.405, -.19)], REDP, n=36, axis='x')
     for i in range(6):
         q = Mesh()
-        q.prism(rounded([(-.03, .36), (.06, .36), (.085, .24), (.055, .13), (.02, .12), (.035, .24)], .015, 2), -.045, .045, REDP, .006, 1); q.prism([(.055, .155), (.075, .15), (.035, .075), (.018, .085)], -.055, .055, BRIGHT, .003, 1); q.cyl((.015, .345, -.21), (.015, .345, .21), .026, BRIGHT, n=10)
+        q.prism(rounded([(-.05, .37), (.05, .37), (.085, .30), (.075, .245), (.045, .24), (.03, .30)], .012, 2), -.045, .045, REDP, .006, 1); q.prism([(.080, .275), (.095, .27), (.030, .228), (.022, .240)], -.055, .055, BRIGHT, .003, 1); q.cyl((.015, .345, -.21), (.015, .345, .21), .026, BRIGHT, n=10)
         r.merge(q, Matrix.Rotation(i / 6 * 2 * PI, 4, 'X') @ RY)
     # feed rollers on sprung arms, before and after the ring
     for s in (-1, 1):
@@ -156,10 +162,10 @@ def debarker():
 
 # ---------------------------------------------------------------- 3. head saw with its carriage, x = 0 at the blade
 def headsaw():
-    M = Machine(); m = M.part('body'); BZ = HALF + .006; X0, X1 = -3.1, 2.9
+    M = Machine(); m = M.part('body'); BZ = HALF + .006; X0, X1 = -3.19, 2.9
     for x in np.arange(X0 + .2, X1, .64): m.box((x, .11, -.14), (.17, .20, .98), WOODB, .012, 1)
     for s in (-1, 1): z = -.14 + s * .26; m.box(((X0 + X1) / 2, .225, z), (X1 - X0, .02, .11), GREYST, .003, 1); m.box(((X0 + X1) / 2, .265, z), (X1 - X0, .07, .018), GREYST, 0, 1); m.box(((X0 + X1) / 2, .315, z), (X1 - X0, .034, .052), BRIGHT, .008, 1); bolts(m, [(x, .235, z + q * .042) for x in np.arange(X0 + .2, X1, .64) for q in (-1, 1)], (0, 1, 0), .012)
-    for x in (X0 + .03, X1 - .03): m.box((x, .42, -.14), (.10, .22, .74), WOODB, .015); m.box((x + math.copysign(.055, -x), .42, -.14), (.03, .16, .30), TYRE, .01)
+    for x in (X0 + .03,): m.box((x, .42, -.14), (.10, .22, .74), WOODB, .015); m.box((x + math.copysign(.055, -x), .42, -.14), (.03, .16, .30), TYRE, .01)
     c = M.part('car', (0, 0, 0))
     for z in (-.42, .10): c.box((0, .485, z), (2.5, .13, .11), GREEN, .014)
     for x in (-1.18, -.8, 0, .8, 1.18): c.box((x, .485, -.16), (.10, .11, .46), GREEN, .01, 1)
@@ -178,10 +184,8 @@ def headsaw():
     for z in (.44, 1.06): bearing(m, 0, .60, z, .050, 'z', .13, .48)
     b = M.part('blade', (0, .60, BZ)); b.merge(blade(.60, 32, .008, .17)); b.cyl((0, 0, 0), (0, 0, 1.12), .034, BRIGHT, n=12); b.merge(pulley(.17, .20), T((0, 0, .57)))
     # hood over the back of the blade, with a splitter that keeps the slab off the teeth
-    an = [math.radians(8 + 74 * i / 9) for i in range(10)]; P = [(.66 * math.cos(a), .60 + .66 * math.sin(a)) for a in an] + [(.72 * math.cos(a), .60 + .72 * math.sin(a)) for a in an[::-1]]; m.prism(P, BZ + .03, BZ + .15, REDP, .006, 1, smooth=50); m.prism([(.66 * math.cos(a), .60 + .66 * math.sin(a)) for a in an] + [(.40, .84)], BZ + .135, BZ + .15, REDP, .003, 1); m.box((.60, .42, BZ + .16), (.10, .62, .06), GREEN, .012); m.box((.60, .06, BZ + .22), (.22, .12, .30), GREEN, .014)
+    an = [math.radians(8 + 74 * i / 9) for i in range(10)]; P = [(.66 * math.cos(a), .60 + .66 * math.sin(a)) for a in an] + [(.72 * math.cos(a), .60 + .72 * math.sin(a)) for a in an[::-1]]; m.prism(P, BZ + .10, BZ + .17, REDP, .006, 1, smooth=50); m.prism([(.66 * math.cos(a), .60 + .66 * math.sin(a)) for a in an] + [(.40, .84)], BZ + .155, BZ + .17, REDP, .003, 1); m.box((.62, .42, BZ + .17), (.10, .62, .06), GREEN, .012); m.box((.60, .06, BZ + .22), (.22, .12, .30), GREEN, .014)
     m.prism([(.63, .62), (.70, .62), (.73, 1.14), (.68, 1.14)], BZ - .006, BZ + .006, BRIGHT, .002, 1)
-    for i in range(4): x = .98 + i * .34; m.cyl((x, .56, .36), (x, .56, .84), .045, BRIGHT, n=14); [m.box((x, .54, z), (.08, .09, .04), IRON, .006, 1) for z in (.34, .86)]
-    for z in (.33, .87): m.box((1.50, .47, z), (1.32, .09, .06), GREEN, .01, 1); [foot(m, x, z, .43, w=.07) for x in (.95, 2.05)]
     # setworks lever at the operator's place, and the arm that turns the log
     m.box((-1.35, .30, .78), (.24, .60, .22), GREEN, .02); m.box((-1.35, .62, .78), (.28, .06, .26), IRON, .012); plaque(m, (-1.35, .40, .894), .15, .07)
     for i, x in enumerate((-1.42, -1.28)): m.cyl((x, .64, .78), (x + .02, 1.02, .78 + .10 * (1 - 2 * i)), .012, BRIGHT, n=8); m.ball((x + .02, 1.04, .78 + .105 * (1 - 2 * i)), .030, REDP if i else SOOT)
@@ -196,7 +200,7 @@ def gangsaw():
         for P in ([(-.17, .52), (.17, .52), (.14, .74), (-.14, .74)], [(-.13, 1.36), (.13, 1.36), (.12, 2.02), (-.12, 2.02)]): m.prism(rounded(P, .05, 2), min(zz, zz - s * .012), max(zz, zz - s * .012) + .001, DGREEN, .002, 1); m.tube([(x, y, zz) for x, y in grow(rounded(P, .05, 2), .012)] + [(grow(rounded(P, .05, 2), .012)[0]) + (zz,)], .012, GREEN, 5, 1)
         for x in (-.20, .20): m.box((x, 1.28, s * .385), (.055, 1.80, .06), BRIGHT, .006, 1)
         bearing(m, 0, 2.72, s * .48, .055, 'z', .13, 2.40); m.box((0, 2.42, s * .48), (.66, .07, .22), GREEN, .014)
-    m.box((0, 2.28, 0), (.40, .16, .86), GREEN, .025); m.box((0, .30, 0), (.44, .16, .86), GREEN, .02); m.box((.0, 2.28, 0), (.42, .05, .60), CREAM, .008, 1)
+    m.box((0, 2.28, 0), (.40, .16, .86), GREEN, .025); m.box((0, .17, 0), (.44, .14, .86), GREEN, .02); m.box((.0, 2.28, 0), (.42, .05, .60), CREAM, .008, 1)
     S = M.part('sash', (0, LY, 0))
     for y in (-.56, .56): S.box((0, y, 0), (.30, .12, .70), REDP, .018); S.box((0, y * .86, 0), (.18, .05, .52), BRIGHT, .006, 1)
     for s in (-1, 1): S.box((0, 0, s * .335), (.22, 1.10, .05), REDP, .012); [S.box((x, y, s * .345), (.10, .16, .07), BRASS, .008, 1) for x in (-.17, .17) for y in (-.46, .46)]; S.cyl((0, .56, s * .30), (0, .56, s * .80), .035, BRIGHT, n=12)
@@ -206,9 +210,9 @@ def gangsaw():
         P += [(-.055, -.50)]; S.prism(P, z - .003, z + .003, SAW, 0, 1)
         for y in (-.50, .50): S.box((0, y, z), (.12, .07, .022), IRON, .004, 1)
     for s in (-1, 1):
-        w = M.part('crank' + 'LR'[s > 0], (0, 2.72, s * .66)); w.merge(spoked(.37, .09, 5)); w.prism(rounded([(.16, -.34), (.30, -.20), (.30, .20), (.16, .34)], .05, 2), -.055, .055, REDP, .01, 1) ; w.cyl((-.20, 0, s * .02), (-.20, 0, s * .13), .032, BRIGHT, n=12)
-        r = M.part('rod' + 'LR'[s > 0], (0, 2.72, s * .76)); L = 2.72 - LY - .56; r.box((-.10, -L / 2, 0), (.055, L - .1, .034), BRIGHT, .008, 1, (0, 0, .20 / L)); [r.cyl((x, y, -.03), (x, y, .03), .062, BRASS, n=16) for x, y in ((-.20, 0), (0, -L))]
-    ax = M.part('axle', (0, 2.72, 0)); ax.cyl((0, 0, -.98), (0, 0, .72), .040, BRIGHT, n=14); ax.merge(pulley(.26, .14), T((0, 0, -.88)))
+        w = M.part('crank' + 'LR'[s > 0], (0, 2.72, s * .66)); w.merge(spoked(.37, .09, 5)); w.prism(rounded([(-.24, -.14), (-.14, -.28), (.14, -.28), (.24, -.14)], .05, 2), -.055, .055, REDP, .01, 1) ; w.cyl((0, .17, s * .02), (0, .17, s * .13), .032, BRIGHT, n=12)
+        r = M.part('rod' + 'LR'[s > 0], (0, 2.72, s * .76)); L = 1.11; r.box((0, -L / 2, 0), (.055, L - .1, .034), BRIGHT, .008, 1); [r.cyl((x, y, -.03), (x, y, .03), .062, BRASS, n=16) for x, y in ((0, 0), (0, -L))]
+    ax = M.part('axle', (0, 2.72, 0)); ax.cyl((0, 0, -.80), (0, 0, .72), .040, BRIGHT, n=14); m.box((.10, 2.72, -.86), (.34, .24, .22), IRON, .03); m.cyl((.26, 2.72, -.86), (.70, 2.72, -.86), .035, BRIGHT, n=12)
     # feed: rollers with a sprung press roller above, set by a hand wheel
     for s in (-1, 1):
         x = s * .47; m.box((x, LY + .52, 0), (.12, .12, .98), GREEN, .016); [m.box((s * .36, LY + .52, z), (.22, .10, .08), GREEN, .012) for z in (-.45, .45)]
@@ -216,7 +220,7 @@ def gangsaw():
         roller(m, x, LY + HALF + .085, .075, .44, False); 
         for i in range(9): m.lathe([(.075, -.004), (.083, 0), (.075, .004)], BRIGHT, (x, LY + HALF + .085, -.18 + i * .045), 14)
         m.cyl((x, LY + .50, 0), (x, LY + .80, 0), .022, BRIGHT, n=10); m.merge((lambda o: (handwheel(o, (0, 0, 0), .12), o)[1])(Mesh()), T((x, LY + .80, 0)) @ RX)
-    bed(m, -1.22, -.44, 2); rollers(m, (-1.05, -.72), LY - HALF - .085); bed(m, .44, 1.9, 3); rollers(m, np.arange(.62, 1.9, .36), LY - HALF - .085); plaque(m, (0, 2.28, .435), .26, .10); gauge(m, (.18, 1.18, .552), .055)
+    bed(m, -1.22, -.44, 2); rollers(m, (-1.05, -.72), LY - HALF - .085); bed(m, .44, 3.42, 4); rollers(m, np.arange(.62, 3.4, .42), LY - HALF - .085); plaque(m, (0, 2.28, .435), .26, .10); gauge(m, (.18, 1.18, .552), .055)
     return M
 
 # ---------------------------------------------------------------- 5. trim saw
@@ -227,19 +231,21 @@ def trimsaw():
         side(m, rounded([(-.60, .55), (-.54, .55), (-.55, 1.45), (-.60, 1.45)], .02, 2), x - .076, x + .076, DGREEN, .002)
     m.cyl((-1.72, 1.98, 0), (1.72, 1.98, 0), .045, BRIGHT, n=14); m.box((0, 1.98, -.52), (3.2, .13, .11), GREEN, .016); m.box((0, 1.98, -.462), (2.9, .035, .006), CREAM, 0); [m.box((x, 1.98, -.26), (.07, .08, .48), GREEN, .012) for x in (-.55, .55)]; [bearing(m, s * 1.62, 1.98, 0, .045, 'x', .16) for s in (-1, 1)]; plaque(m, (0, 1.98, -.458), .26, .08)
     for s in (-1, 1):          # swinging saws with their own guards, belts and weights
-        t = M.part('swing' + 'LR'[s > 0], (s * 1.20, 1.98, 0)); L = -.60; t.cyl((-.07, 0, 0), (.07, 0, 0), .085, REDP, n=18); [t.prism(rounded([(-.055, .05), (.055, .05), (.04, L - .02), (-.04, L - .02)], .03, 2), q - .012, q + .012, REDP, .005, 1, xf=RY) for q in (-.045, .045)]; [t.cyl((-.05, L * f, 0), (.05, L * f, 0), .018, BRIGHT, n=8) for f in (.35, .65)]
-        a = [math.radians(-20 + 220 * i / 12) for i in range(13)]; t.prism([(.305 * math.cos(q), L + .305 * math.sin(q)) for q in a] + [(.16 * math.cos(q), L + .04 + .13 * math.sin(q)) for q in a[::-1]], -.045 - s * .0, .045, REDP, .008, 1, xf=T((-s * .0, 0, 0)) @ RY, smooth=50)
+        t = M.part('swing' + 'LR'[s > 0], (s * 1.20, 1.98, 0)); L = -.86; t.cyl((-.07, 0, 0), (.07, 0, 0), .085, REDP, n=18); [t.prism(rounded([(-.055, .05), (.055, .05), (.04, L - .02), (-.04, L - .02)], .03, 2), q - .012, q + .012, REDP, .005, 1, xf=RY) for q in (-.045, .045)]; [t.cyl((-.05, L * f, 0), (.05, L * f, 0), .018, BRIGHT, n=8) for f in (.35, .65)]
+        a = [math.radians(-20 + 220 * i / 12) for i in range(13)]; t.prism([(.37 * math.cos(q), L + .37 * math.sin(q)) for q in a] + [(.20 * math.cos(q), L + .04 + .17 * math.sin(q)) for q in a[::-1]], -.045 - s * .0, .045, REDP, .008, 1, xf=T((-s * .0, 0, 0)) @ RY, smooth=50)
         t.cyl((s * .05, L, 0), (s * .28, L, 0), .075, IRON, n=16); t.cyl((s * .28, L, 0), (s * .31, L, 0), .055, BRIGHT, n=14); [t.cyl((s * (.09 + .04 * i), L, 0), (s * (.105 + .04 * i), L, 0), .088, IRON, n=16, bev=0) for i in range(4)]
         t.box((0, .02, -.16), (.04, .05, .30), REDP, .010, 1); t.cyl((-.05, .02, -.32), (.05, .02, -.32), .085, IRON, n=16)
-        b = M.part('blade' + 'LR'[s > 0], (s * 1.20 - s * .0, 1.98 + L, 0)); b.merge(blade(.27, 26, .005, .2), RY)
+        b = M.part('blade' + 'LR'[s > 0], (s * 1.20 - s * .0, 1.98 + L, 0)); b.merge(blade(.33, 28, .005, .2), RY)
         m.tube([(s * 1.45, 2.03, -.45), (s * 1.42, 2.12, -.2), (s * 1.36, 1.95, .06), (s * 1.40, 1.60, .03)], .014, SOOT, 6)
     k = M.part('tip', (0, LY, 0))          # arms that lay the pack of boards flat
     for x in (-.72, 0, .72): side(k, rounded([(-.27, -.21), (.30, -.21), (.32, -.165), (-.205, -.175), (-.205, .20), (-.25, .22), (-.28, .16)], .02, 2), x - .035, x + .035, REDP, .008); k.box((x, -.166, .05), (.075, .012, .46), BRIGHT, .003, 1)
-    k.cyl((-.95, -.20, -.27), (.95, -.20, -.27), .026, BRIGHT, n=10); m.box((1.18, 1.30, .46), (.20, .26, .12), IRON, .018); m.cyl((1.18, .59, .46), (1.18, 1.18, .46), .028, GREEN, n=10); [m.cyl((1.13 + i * .05, 1.35, .52), (1.13 + i * .05, 1.35, .54), .017, c, n=10) for i, c in enumerate((GLOWG, AMBER, RED))]; m.cyl((1.18, 1.25, .52), (1.18, 1.19, .60), .010, BRIGHT, n=8); m.ball((1.18, 1.185, .61), .022, REDP); return M
+    k.cyl((-.95, -.20, -.27), (.95, -.20, -.27), .026, BRIGHT, n=10); m.box((1.50, 1.30, .50), (.20, .26, .12), IRON, .018); m.cyl((1.50, .02, .50), (1.50, 1.18, .50), .028, GREEN, n=10); m.cyl((1.50, 0, .50), (1.50, .04, .50), .11, GREEN, n=14); [m.cyl((1.45 + i * .05, 1.35, .56), (1.45 + i * .05, 1.35, .58), .017, c, n=10) for i, c in enumerate((GLOWG, AMBER, RED))]; m.cyl((1.50, 1.25, .56), (1.50, 1.19, .64), .010, BRIGHT, n=8); m.ball((1.50, 1.185, .65), .022, REDP); return M
 
 # ---------------------------------------------------------------- 6. planer
+UP = .215          # the boards pass this much higher than the first drawing had them
+def lift(v): y = v.y; d = 0 if y < .3 else UP * (y - .3) / .5 if y < .8 else UP * (1 - min(1, max(0, (y - 1.75) / .6))); return V((v.x, y + d, v.z))
 def planer():
-    M = Machine(); m = M.part('body'); bz = .50
+    M = Machine(); m = M.part('body'); m.warp = lift
     side(m, rounded([(-.46, .10), (.46, .10), (.44, .26), (.40, .30), (.40, .80), (.44, .86), (-.44, .86), (-.40, .80), (-.40, .30), (-.44, .26)], .03, 2), -.46, .46, GREEN, .02); m.box((0, .06, 0), (1.12, .12, 1.12), DGREEN, .025); bolts(m, [(x, .12, z) for x in (-.48, .48) for z in (-.48, .48)], (0, 1, 0), .022)
     m.prism(rounded([(-.32, .36), (.32, .36), (.32, .74), (-.32, .74)], .06, 2), .398, .412, DGREEN, .004, 1); m.box((0, .55, .418), (.44, .24, .016), GREEN, .01, 1); m.tube([(-.05, .60, .425), (-.05, .60, .465), (.07, .60, .465), (.07, .60, .425)], .010, BRIGHT, 6, 1); plaque(m, (0, .49, .428), .22, .08)
     m.box((0, .885, 0), (1.12, .05, .86), BRIGHT, .010); m.box((0, .905, 0), (1.10, .012, .50), BRIGHT, 0)
@@ -251,12 +257,12 @@ def planer():
     m.box((0, 1.62, 0), (.10, .06, 1.10), GREEN, .014); 
     for s in (-1, 1): m.merge(sprocket(.05, 9, .02), T((0, 1.665, s * .49)) @ RX)
     m.merge((lambda o: (handwheel(o, (0, 0, 0), .15), o)[1])(Mesh()), T((0, 1.72, .49)) @ RX); m.box((.24, 1.24, .482), (.035, .36, .008), BRASS, 0); [m.box((.236, 1.09 + i * .03, .488), (.022 if i % 5 else .03, .003, .002), SOOT, 0) for i in range(11)]
-    for i, x in enumerate((-.38, .38)): f = M.part(f'feed{i}', (x, LY + .30 - .16, 0)); f.lathe([(0, -.33), (.055, -.33), (.06, -.32), (.06, .32), (.055, .33), (0, .33)], BRIGHT, n=18); f.cyl((0, 0, -.52), (0, 0, .56), .022, BRIGHT, n=10); f.merge(sprocket(.10 if i else .07, 14, .022), T((0, 0, .53)))
-    h = M.part('head', (0, LY + .20, 0)); h.lathe([(0, -.33), (.09, -.33), (.09, .33), (0, .33)], IRON, n=14); [h.box((.092 * c, .092 * s, 0), (.012, .05, .62), BRIGHT, 0, 1, (0, 0, a)) for a in np.arange(4) * PI / 2 for c, s in (cs(a),)]; h.cyl((0, 0, -.66), (0, 0, .5), .026, BRIGHT, n=10); h.merge(pulley(.12, .14), T((0, 0, -.60)))
+    for i, x in enumerate((-.38, .38)): f = M.part(f'feed{i}', (x, LY + .15 + UP, 0)); f.lathe([(0, -.33), (.055, -.33), (.06, -.32), (.06, .32), (.055, .33), (0, .33)], BRIGHT, n=18); f.cyl((0, 0, -.52), (0, 0, .56), .022, BRIGHT, n=10); f.merge(sprocket(.10 if i else .07, 14, .022), T((0, 0, .53)))
+    h = M.part('head', (0, LY + .20 + UP, 0)); h.lathe([(0, -.33), (.09, -.33), (.09, .33), (0, .33)], IRON, n=14); [h.box((.092 * c, .092 * s, 0), (.012, .05, .62), BRIGHT, 0, 1, (0, 0, a)) for a in np.arange(4) * PI / 2 for c, s in (cs(a),)]; h.cyl((0, 0, -.56), (0, 0, .5), .026, BRIGHT, n=10); m.box((-.06, LY + .20, -.60), (.20, .18, .16), IRON, .02)
     # sheet metal pipe that sucks the shavings away
     m.prism([(-.18, 1.55), (.18, 1.55), (.13, 1.86), (-.13, 1.86)], -.20, .20, ALU, .006, 1) ; P = [(0, 1.84, 0), (0, 2.42, 0), (0, 2.66, -.10), (0, 2.76, -.36), (0, 2.76, -.80)]; m.tube(P, .13, ALU, 18, 7); m.cyl((0, 2.76, -.78), (0, 2.76, -3.45), .13, ALU, n=22); m.tube([(0, 2.76, -3.42), (0, 2.76, -3.62), (0, 2.66, -3.82), (0, 2.42, -3.90), (0, 1.60, -3.90)], .13, ALU, 18, 7)
     for p, a in (((0, 1.88, 0), 'y'), ((0, 2.35, 0), 'y'), ((0, 2.76, -.80), 'z'), ((0, 2.76, -2.10), 'z'), ((0, 2.76, -3.40), 'z'), ((0, 2.3, -3.90), 'y')): m.lathe([(.13, -.022), (.155, -.018), (.155, .018), (.13, .022)], GREYST, p, 22, a); ring_bolts(m, tuple(np.array(p) + np.array([0, .018 * (a == 'y'), .018 * (a == 'z')])), .143, 8, a, .008, h=.010)
-    bed(m, -1.18, -.60, 2); rollers(m, (-1.0, -.74), LY - .085 + .02, .055, .48); bed(m, .60, 3.6, 4); rollers(m, np.arange(.78, 3.6, .38), LY - .065, .055, .48); gauge(m, (-.24, 1.20, .475), .05); m.box((-.36, .58, .44), (.10, .16, .06), IRON, .012); [m.cyl((-.36, .55 + i * .06, .47), (-.36, .55 + i * .06, .485), .018, c, n=10) for i, c in enumerate((RED, GLOWG))]; return M
+    m.warp = None; bed(m, -1.18, -.60, 2, y=.96); rollers(m, (-1.0, -.74), 1.075, .055, .48); bed(m, .60, 4.0, 4, y=.96); rollers(m, np.arange(.78, 4.0, .40), 1.075, .055, .48); m.warp = lift; gauge(m, (-.24, 1.20, .475), .05); m.box((-.36, .58, .44), (.10, .16, .06), IRON, .012); [m.cyl((-.36, .55 + i * .06, .47), (-.36, .55 + i * .06, .485), .018, c, n=10) for i, c in enumerate((RED, GLOWG))]; return M
 
 # ---------------------------------------------------------------- 7. board stacker, x = 0 in the middle of the pallet
 def stacker():
@@ -288,7 +294,7 @@ def engine():
         for i in range(22): a, b = cs(i / 22 * 2 * PI); m.ball((x, by + a * .594, b * .594), .013, IRON)
     for x in (-.8, .8): side(m, rounded([(-.52, .02), (.52, .02), (.50, .30), (.44, .62), (.30, .52), (0, .44), (-.30, .52), (-.44, .62), (-.50, .30)], .03, 2), x - .11, x + .11, IRON, .015); m.box((x, .03, 0), (.36, .06, 1.16), mat(0, (.9, .9, .9), 1), .015)
     # fire door, gauges, dome with safety valve, chimney
-    m.cyl((1.28, .80, 0), (1.34, .80, 0), .26, IRON, n=24); m.cyl((1.34, .80, 0), (1.375, .80, 0), .20, SOOT, n=22); [m.box((1.38, .80 + i * .055, 0), (.012, .022, .20 - abs(i) * .03), GLOW, 0) for i in (-1, 0, 1)]; m.box((1.36, .80, .20), (.05, .20, .05), IRON, .01, 1); m.tube([(1.385, .86, -.13), (1.43, .86, -.13), (1.43, .74, -.13), (1.385, .74, -.13)], .010, BRIGHT, 6, 1); m.box((1.36, .44, 0), (.05, .16, .34), IRON, .012); 
+    m.cyl((1.28, .80, 0), (1.34, .80, 0), .26, IRON, n=24); m.cyl((1.34, .80, 0), (1.375, .80, 0), .20, SOOT, n=22); [m.box((1.386, .80 + i * .040, 0), (.010, .014, .19), IRON, 0) for i in (-1.5, -.5, .5, 1.5)]; m.box((1.36, .80, .20), (.05, .20, .05), IRON, .01, 1); m.tube([(1.385, .86, -.13), (1.43, .86, -.13), (1.43, .74, -.13), (1.385, .74, -.13)], .010, BRIGHT, 6, 1); m.box((1.36, .44, 0), (.05, .16, .34), IRON, .012); 
     gauge(m, (1.30, 1.34, 0), .085, (1, 0, 0)); m.cyl((1.34, 1.08, .34), (1.34, 1.38, .34), .016, mat(GLASS, (.10, .16, .18)), n=10); [m.cyl((1.26, y, .34), (1.36, y, .34), .026, BRASS, n=10) for y in (1.06, 1.40)]; [(m.cyl((1.28, y, -.34), (1.36, y, -.34), .016, BRASS, n=8), m.box((1.37, y, -.34), (.015, .015, .09), BRASS, 0)) for y in (1.12, 1.24, 1.36)]; plaque(m, (1.312, 1.17, 0), .22, .09, 'x')
     m.lathe([(.25, .53), (.22, .58), (.21, .80), (.17, .88), (.08, .93), (0, .94)], BRASS, (.30, by, 0), 28, 'y'); m.cyl((.10, by + .88, 0), (.10, by + .89, 0), .01, BRASS) ; m.cyl((-.25, by + .56, 0), (-.25, by + .72, 0), .06, BRASS, n=14); m.cyl((-.25, by + .72, 0), (-.25, by + .84, 0), .035, BRASS, n=12); m.box((-.40, by + .85, 0), (.42, .02, .025), BRIGHT, .003, 1); m.cyl((-.58, by + .76, 0), (-.58, by + .85, 0), .045, IRON, n=12)
     m.lathe([(.30, .50), (.24, .62), (.19, .72), (.18, .76), (.18, 4.20), (.20, 4.22), (.27, 4.42), (.28, 4.50), (.24, 4.50), (.16, 4.30), (.15, 4.1)], SOOT, (-.90, by, 0), 26, 'y'); [m.lathe([(.18, y - .03), (.20, y - .026), (.20, y + .026), (.18, y + .03)], BRASS if y > 4 else IRON, (-.90, by, 0), 26, 'y') for y in (1.6, 2.6, 4.15)]
@@ -300,13 +306,21 @@ def engine():
     m.tube([(.30, by + .90, 0), (.30, by + 1.06, 0), (.46, by + 1.14, 0), (1.3, by + 1.14, 0), (2.70, by + 1.14, 0), (2.90, by + 1.08, .06), (2.90, by + .80, .20), (2.90, ey + .13, .30)], .048, COPPER, 12, 5); [m.lathe([(.048, -.018), (.085, -.016), (.085, .016), (.048, .018)], BRASS, (x, by + 1.14, 0), 18, 'x') for x in (1.0, 2.2)]; m.cyl((1.6, by + 1.14, 0), (1.6, by + 1.32, 0), .035, BRASS, n=12); m.merge((lambda o: (handwheel(o, (0, 0, 0), .10), o)[1])(Mesh()), T((1.6, by + 1.34, 0)) @ RX)
     for y in (-.115, .115): m.box((ex + 1.02, ey + y, 0), (.96, .05, .16), GREEN, .010, 1); m.box((ex + 1.02, ey + y * .74, 0), (.94, .010, .12), BRIGHT, 0)
     m.box((ex + 1.46, .72, 0), (.10, .32, .20), GREEN, .012); m.box((ex + .54, ey, .10), (.10, .26, .05), GREEN, .01, 1)
-    p = M.part('piston', (ex + .92, ey, 0)); p.cyl((-.75, 0, 0), (0, 0, 0), .030, BRIGHT, n=12); p.box((.04, 0, 0), (.20, .15, .13), BRIGHT, .012, 1); p.cyl((.05, 0, -.10), (.05, 0, .10), .040, BRASS, n=14)
+    p = M.part('piston', (ex + .92, ey, 0)); p.cyl((-1.15, 0, 0), (0, 0, 0), .030, BRIGHT, n=12); p.box((.04, 0, 0), (.20, .15, .13), BRIGHT, .012, 1); p.cyl((.05, 0, -.10), (.05, 0, .10), .040, BRASS, n=14)
     q = M.part('con', (ex + .97, ey, 0)); Lc = fx - .20 - ex - .97; q.prism(rounded([(0, -.032), (Lc * .5, -.050), (Lc, -.036), (Lc, .036), (Lc * .5, .050), (0, .032)], .01, 1), -.022, .022, BRIGHT, .006, 1); [q.cyl((x, 0, -.04), (x, 0, .04), r, BRASS, n=16) for x, r in ((0, .058), (Lc, .070))]
-    for z in (-.21, .24): bearing(m, fx, ey, z, .062, 'z', .12, .50)
-    w = M.part('fly', (fx, ey, 0)); w.merge(spoked(.78, .16, 6, REDP, .17, .12), T((0, 0, .62))); w.cyl((0, 0, -.26), (0, 0, .80), .050, BRIGHT, n=16); w.prism([(.23 * math.cos(a), .23 * math.sin(a)) for a in np.linspace(-1.9, 1.9, 13)] + [(-.23, .10), (-.25, .06), (-.25, -.06), (-.23, -.10)], -.13, -.075, REDP, .010, 1); w.cyl((-.20, 0, -.10), (-.20, 0, .05), .034, BRIGHT, n=12)
+    for z in (.24,): bearing(m, fx, ey, z, .062, 'z', .12, .50)
+    w = M.part('fly', (fx, ey, 0)); w.merge(spoked(.78, .16, 6, REDP, .17, .12), T((0, 0, .62))); w.cyl((0, 0, .08), (0, 0, .80), .050, BRIGHT, n=16); w.prism([(.23 * math.cos(a), .23 * math.sin(a)) for a in np.linspace(PI - 1.9, PI + 1.9, 13)] + [(.23, -.10), (.26, -.06), (.26, .06), (.23, .10)], .065, .12, REDP, .010, 1); w.cyl((.20, 0, -.05), (.20, 0, .10), .034, BRIGHT, n=12)
     g = M.part('gov', (ex + .05, ey + .24, -.02)); m.cyl((ex + .05, ey + .20, -.02), (ex + .05, ey + .32, -.02), .07, GREEN, n=16); g.cyl((0, .06, 0), (0, .44, 0), .014, BRIGHT, n=8); [(g.cyl((0, .42, 0), (s * .13, .25, 0), .009, BRIGHT, n=6), g.cyl((0, .14, 0), (s * .13, .25, 0), .009, BRIGHT, n=6), g.ball((s * .14, .24, 0), .048, BRASS, n=2)) for s in (-1, 1)]; g.cyl((0, .10, 0), (0, .16, 0), .032, BRASS, n=12); g.ball((0, .45, 0), .024, BRASS); m.cyl((ex + .34, ey + .24, 0), (ex + .34, ey + .36, 0), .035, BRASS, n=12); return M
 
-MACHINES = {'deck': deck, 'debarker': debarker, 'headsaw': headsaw, 'gangsaw': gangsaw, 'trimsaw': trimsaw, 'planer': planer, 'stacker': stacker, 'engine': engine}
+# ---------------------------------------------------------------- roller tables where the line ends early, and what drives and starts it all
+def table1(): M = Machine(); m = M.part('body'); bed(m, -.70, .62, 2); rollers(m, np.arange(-.50, .6, .34), LY - R0 - .075, .07, .50); return M
+def table1b():
+    M = Machine(); m = M.part('body'); bed(m, -.65, .65, 2); rollers(m, np.arange(-.48, .5, .34), LY - R0 - .075, .07, .50); m.box((.60, LY - .05, 0), (.10, .50, .60), WOODB, .015); m.box((.54, LY - .05, 0), (.03, .34, .40), TYRE, .01); return M
+def table3(): M = Machine(); m = M.part('body'); bed(m, -1.25, 1.32, 3); rollers(m, np.arange(-1.05, 1.3, .42), LY - HALF - .085, .07, .50); return M
+def shop():
+    M = Machine(); put(M.part('pulley'), pulley(1, 1), (0, 0, 0), 'x'); b = M.part('leverbase'); b.box((0, .03, 0), (.36, .06, .34), GREEN, .014); b.box((0, .52, 0), (.20, .94, .16), GREEN, .02, 2, taper=(.8, .85)); b.box((0, 1.05, 0), (.28, .20, .22), IRON, .025); plaque(b, (0, .74, .078), .13, .08); bolts(b, [(x, .06, z) for x in (-.14, .14) for z in (-.13, .13)], (0, 1, 0), .014); gauge(b, (-.02, 1.05, .11), .055)
+    l = M.part('lever'); l.cyl((-.03, 0, 0), (.03, 0, 0), .05, REDP, n=14); l.cyl((0, 0, 0), (0, .34, 0), .014, BRIGHT, n=8); l.cyl((0, .32, 0), (0, .44, 0), .022, OAK, n=10); l.ball((0, .45, 0), .026, REDP); return M
+MACHINES = {'table1': table1, 'table1b': table1b, 'table3': table3, 'shop': shop, 'deck': deck, 'debarker': debarker, 'headsaw': headsaw, 'gangsaw': gangsaw, 'trimsaw': trimsaw, 'planer': planer, 'stacker': stacker, 'engine': engine}
 def pack(k, m, ao):
     p, n, u, c, L = (np.array(v) for v in (m.P, m.N, m.U, m.C, m.L)); u = u.reshape(-1, 3, 2); u = (u - np.floor(u.min(1, keepdims=True))).reshape(-1, 2)
     w = np.sin(p[:, 0] * 7.1 + 1.3) * np.sin(p[:, 1] * 9.3) * np.sin(p[:, 2] * 8.7 + .6); low = (np.clip(.5 - p[:, 1] * .8 + .2 * w, 0, .5) * .55 if k == 'body' else np.zeros(len(p))) + np.clip(n[:, 1], 0, 1) * (.05 + .04 * w); low = low * np.where(np.isin(L, [LAMP, GLASS, CHROME]), .25, 1)
@@ -315,13 +329,17 @@ def pack(k, m, ao):
     raw = np.frombuffer(a.tobytes(), dtype='V20'); q, i = np.unique(raw, return_inverse=True); i = i.reshape(-1, 3); i = i[(i[:, 0] != i[:, 1]) & (i[:, 1] != i[:, 2]) & (i[:, 0] != i[:, 2])]; assert len(q) < 65536, k
     return q.tobytes(), i.astype('<u2').tobytes(), len(q), i.size
 if __name__ == '__main__':
-    import json; dst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../web/assets'); out = b''; info = {}; total = 0
-    for name, f in MACHINES.items():
-        if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
-        M = f(); n = 0
-        for k, m in M.items():
-            if not m.P: continue
-            others = [Mesh() for _ in range(1)]; [others[0].merge(o, T(M.pivot[j]) @ T(tuple(-V(M.pivot[k])))) for j, o in M.items() if j != k and o.P] if k == 'body' and len(M) > 1 else None
-            v, i, nv, ni = pack(k, m, shade(m, others if others[0].P else [], 16, .8)); info[f'{name}.{k}'] = [len(out), nv, ni, *[round(float(q), 4) for q in M.pivot[k]]]; out += v + i + b'\0' * (-(len(v) + len(i)) % 4); n += ni // 3
-        total += n; print(f'{name:10} {n:6} triangles')
-    open(dst + '/mill.bin', 'wb').write(out); json.dump(info, open(dst + '/mill.json', 'w')); print('all', total, 'triangles', len(out) // 1024, 'kB')
+    import json; dst = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../web/assets'); out = b''; info = {}
+    for far in (False, True):          # the names of the shapes for a distance end in ~
+        kit.FAR = far; total = 0
+        for name, f in MACHINES.items():
+            M = f(); n = 0; M.pop('chain', 0); M.pop('lugs', 0)          # the game makes the running chain itself
+            for k, m in M.items():
+                if not m.P: continue
+                others = []
+                if k == 'body' and len(M) > 1:
+                    q = Mesh(); [q.merge(o, T(M.pivot[j])) for j, o in M.items() if j != k and o.P]; others = [q]
+                v, i, nv, ni = pack(k, m, shade(m, others, 16, .8)); info[f'{name}.{k}' + '~' * far] = [len(out), nv, ni, *[round(float(q), 4) for q in M.pivot[k]]]; out += v + i + b'\0' * (-(len(v) + len(i)) % 4); n += ni // 3
+            total += n; print(f'{name:10} {n:6} triangles')
+        print('far' if far else 'near', total, 'triangles')
+    open(dst + '/mill.bin', 'wb').write(out); json.dump(info, open(dst + '/mill.json', 'w')); print(len(out) // 1024, 'kB')

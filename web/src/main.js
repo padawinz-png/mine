@@ -54,7 +54,7 @@ async function init() {
   log('World built in ' + Math.round(performance.now() - t0) + ' ms, ' + forest.left() + ' trees left');
   sky = buildSky(); sky.renderOrder = 1000; scene.add(sky);      // last, so that only the sky that shows is painted
  
-  sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target); const up = sun.shadow.updateMatrices; sun.shadow.updateMatrices = function (l) { forest.shade(true); up.call(this, l); };
+  sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -26; sc.right = sc.top = 26; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target); const up = sun.shadow.updateMatrices; sun.shadow.updateMatrices = function (l) { forest.shade(true); mill.shade(true); up.call(this, l); };
   hemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); scene.add(hemi); lamp = new THREE.SpotLight(0xffe2b8, 0, 28, 1.0, .85, .65); scene.add(lamp, lamp.target); lantern = new THREE.PointLight(0xffa24a, 0, 11, 1.6); scene.add(lantern);
   vSun = new THREE.DirectionalLight(0xffffff, 3); vHemi = new THREE.HemisphereLight(0xffffff, 0x777766, 1); vLamp = new THREE.PointLight(0xffe2b8, 0, 6, 1); vLamp.position.set(0, .15, .1); vm.add(vSun, vSun.target, vHemi, vLamp);
   buildTool(); buildHands(); buildParticles(); pm = new THREE.PMREMGenerator(renderer); applyTime(true); applySettings();
@@ -268,7 +268,7 @@ function shineEnv(day) {
   const s = new THREE.Scene(), l = .10 + .90 * day, col = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r * l, g * l, b * l), side: THREE.DoubleSide, fog: false }), own = [], add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); s.add(o); own.push(g, m); };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), sky.material); s.add(dome); own.push(dome.geometry); add(new THREE.CircleGeometry(8.5, 24).rotateX(-Math.PI / 2), col(.17, .14, .105), 0, -.9, 0);
   for (let i = 0; i < 40; i++) { const a = i / 40 * 2 * Math.PI, h = 2.3 + 1.1 * Math.sin(i * 7.3), k = .7 + .5 * Math.sin(i * 3.1) ** 2; add(new THREE.ConeGeometry(.75, h, 5), col(.045 * k, .085 * k, .030 * k), Math.cos(a) * 7, h / 2 - .9, Math.sin(a) * 7); }
-  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
+  const o = shineRT; shineRT = pm.fromScene(s, 0, .1, 20); yard.truck.shine(shineRT.texture); mill.shine(shineRT.texture); if (o) o.dispose(); for (const g of own) g.dispose();
 }
 function applySettings() {
 PALLET.size = S.pallet; if (mill && yard) hud(); scene.fog.near = 30 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matGrass, matDS, matLeaf]) m.wireframe = S.wire; setVolume(S.volume);
@@ -286,7 +286,7 @@ function resize() { cam.fov = viewFov(); vmCam.fov = upright() ? 62 : 44;
 const stats = { fps: 60, ms: 16, calls: 0, tris: 0 }; let envT = 0, dynT = 0, near = 1, millShadow = 0;
 function step(dt) {
   time += dt; shared.uWind.value = time; sky.material.uniforms.t.value = time; if (S.cycle) { S.tod = (S.tod + dt * 24 / 480) % 24; envT += dt; applyTime(envT > 5); if (envT > 5) envT = 0; }
-  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P, S.treeQ)) shadowDirty = true; if (mill.update(dt, S.millSpeed, P) && P.x * P.x + P.z * P.z < 2500 && (millShadow -= dt) < 0) { millShadow = .15; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P, S.truckSpeed) && (millShadow -= dt) < 0) { millShadow = .1; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
+  move(dt); if (forest.update(dt, P)) shadowDirty = true; if (forest.detail(P, S.treeQ)) shadowDirty = true; mill.detail(P); if (mill.update(dt, S.millSpeed, P) && P.x * P.x + P.z * P.z < 2500 && (millShadow -= dt) < 0) { millShadow = .15; shadowDirty = true; } if (S.autoLoad && mill.on && mill.queued() < 2) mill.load(); if (yard.update(dt, P, S.truckSpeed) && (millShadow -= dt) < 0) { millShadow = .1; shadowDirty = true; } machines(mill.pow, mill.pow * mill.cutting, far(), far(-2), mill.ang * 6.2); shake.t = Math.max(0, shake.t - dt * 5); const sh = Math.min(shake.t, 1.5);
   cam.position.set(P.x + Math.cos(P.yaw) * Math.sin(P.bob * .5) * .02, P.y + S.tall - .12 + Math.abs(Math.sin(P.bob * .5)) * .035, P.z); cam.rotation.set(P.pitch + Math.sin(time * 71) * .007 * sh, P.yaw + Math.sin(time * 83) * .006 * sh, Math.sin(time * 59) * .005 * sh); cam.updateMatrixWorld();
   animHeld(dt); animBits(dt);
   hut.update(dt, P, millEvents.smoke, play); const q = cam.position, home = hut.inside(q.x, q.z), under = home || inShed(q.x, q.z, .2) && q.y < 4, lit = home ? .1 : under && !(q.z + sunDir.z / sunDir.y * 1.6 > SHED.z + SHED.d / 2 + .6) ? .1 : 1; sunVis += (lit - sunVis) * Math.min(1, dt * 8); ambience(time, ss(5, 7, S.tod) * ss(20, 18, S.tod));
@@ -300,7 +300,7 @@ function step(dt) {
 function render() {
   const q = cam.position; if (sun.castShadow && (shadowDirty || lastShadow.distanceToSquared(q) > 4)) { lastShadow.copy(q); cam.getWorldDirection(D); const cx = q.x + D.x * 9, cz = q.z + D.z * 9; sun.target.position.set(cx, q.y, cz); sun.position.set(cx, q.y, cz).addScaledVector(sunDir, 75); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
   if (!sun.castShadow) { sun.position.copy(q).addScaledVector(sunDir, 75); sun.target.position.copy(q); }
-  renderer.info.reset(); renderer.clear(); renderer.render(scene, cam); forest.shade(false); renderer.clearDepth(); renderer.render(vm, vmCam); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
+  renderer.info.reset(); renderer.clear(); renderer.render(scene, cam); forest.shade(false); mill.shade(false); renderer.clearDepth(); renderer.render(vm, vmCam); stats.calls = renderer.info.render.calls; stats.tris = renderer.info.render.triangles;
 }
 let lt = 0, acc = 0, fr = 0;
 function loop(t) {

@@ -8,12 +8,12 @@ const COL = 1.55, BASE = 1.56, SH = 3.45, A = 3.3, B = 2.45, EXT = 2.7, WR = .53
 export const BED = 1.24, STACK = [-3.18, -.56];           // height of the bed; where the log pile and the pallet lie on it
 const FROM = -96, TO = 104;
 
-// the parts of the model (made by tools/truck/game.py)
-function parts() {
-  const s = atob(window.ASSETS.truck), D = new Uint8Array(s.length), G = {}; for (let i = 0; i < s.length; i++) D[i] = s.charCodeAt(i); const V = new DataView(D.buffer);
-  for (const [k, [at, n, ni]] of Object.entries(window.ASSETS.truckParts)) {
+// the parts of a model made by tools/truck/game.py or tools/mill/machines.py: {name: geometry}. dark takes away some of the light from the sky, for what stands under a roof.
+export function unpackParts(data, list, dark = 1) {
+  const s = atob(data), D = new Uint8Array(s.length), G = {}; for (let i = 0; i < s.length; i++) D[i] = s.charCodeAt(i); const V = new DataView(D.buffer);
+  for (const [k, [at, n, ni]] of Object.entries(list)) {
     const g = G[k] = new THREE.BufferGeometry(), a = { position: [3, new Float32Array(n * 3)], normal: [3, new Float32Array(n * 3)], auv: [2, new Float32Array(n * 2)], adat: [3, new Float32Array(n * 3)], color: [3, new Float32Array(n * 3)] };
-    for (let i = 0; i < n; i++) { const o = at + i * 20; for (let c = 0; c < 3; c++) { a.position[1][i * 3 + c] = V.getInt16(o + c * 2, true) / 4000; a.normal[1][i * 3 + c] = V.getInt8(o + 10 + c) / 127; a.color[1][i * 3 + c] = (D[o + 14 + c] / 255) ** 2; } a.auv[1][i * 2] = V.getInt16(o + 6, true) / 512; a.auv[1][i * 2 + 1] = V.getInt16(o + 8, true) / 512; a.adat[1].set([D[o + 13], D[o + 17] / 252, 1], i * 3); }
+    for (let i = 0; i < n; i++) { const o = at + i * 20; for (let c = 0; c < 3; c++) { a.position[1][i * 3 + c] = V.getInt16(o + c * 2, true) / 4000; a.normal[1][i * 3 + c] = V.getInt8(o + 10 + c) / 127; a.color[1][i * 3 + c] = (D[o + 14 + c] / 255) ** 2; } a.auv[1][i * 2] = V.getInt16(o + 6, true) / 512; a.auv[1][i * 2 + 1] = V.getInt16(o + 8, true) / 512; a.adat[1].set([D[o + 13], D[o + 17] / 252 * dark, 1], i * 3); }
     for (const [name, [w, d]] of Object.entries(a)) g.setAttribute(name, new THREE.BufferAttribute(d, w)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(D.buffer.slice(at + n * 20, at + n * 20 + ni * 2)), 1));
   }
   return G;
@@ -22,7 +22,7 @@ function parts() {
 export class CraneTruck {
   constructor(ev) {
     this.ev = ev; this.s = 'away'; this.t = 0; this.visit = null; this.root = new THREE.Group(); this.root.visible = false; this.sway = 0; this.lastTh = PI; this.driven = 0;
-    const G = parts(), mat = this.mat = makeMaterial({ vertexColors: true, envMapIntensity: .75 }, { gloss: true }), group = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; }, part = (k, parent = this.root) => { const o = new THREE.Mesh(G[k], mat); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
+    const G = unpackParts(window.ASSETS.truck, window.ASSETS.truckParts), mat = this.mat = makeMaterial({ vertexColors: true, envMapIntensity: .75 }, { gloss: true }), group = (parent, x = 0, y = 0, z = 0) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; }, part = (k, parent = this.root) => { const o = new THREE.Mesh(G[k], mat); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
     part('body'); this.lamps = [part('beacon')];
     this.wheels = [[5.12, 'steer', 1.04], [-2.15, 'drive', .865], [-3.58, 'drive', .865]].flatMap(([x, k, z]) => [-1, 1].map(s => { const hub = group(this.root, x, WR, s * z), o = group(hub), w = part('wheel_' + k, o); if (s < 0) w.rotation.y = PI; if (k === 'steer') o.hub = hub; return o; }));
     this.legs = [-1, 1].map(s => { const o = group(this.root), n = s < 0 ? 'L' : 'R'; part('leg' + n, o); return { o, f: part('foot' + n, o), s }; });      // they carry the truck while the crane works

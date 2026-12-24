@@ -36,6 +36,7 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 - `android/` the Android app: full screen WebView host and the updater
 - `web/src/foliage.js` the shapes of the trees; `tools/foliage.py` paints their branches
 - `tools/truck` the lumber truck: `models.py` has five designs, `game.py` cuts number 3 into the moving parts used by `web/src/truck.js`
+- `tools/mill` the sawmill machines: `machines.py` makes every machine and its moving parts, once in full and once simpler for a distance and for shadows
 - `tools/` texture and axe model generators, release script
 
 ## Build

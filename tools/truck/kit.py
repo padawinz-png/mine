@@ -7,7 +7,8 @@ from mathutils.bvhtree import BVHTree
 PAINT, GLASS, CHROME, RUBBER, LAMP, PLASTIC = 32, 33, 34, 35, 36, 37
 STEEL, BLADE, TREAD, TIMBER = 10, 19, 30, 8
 LOW = False          # True leaves out detail that is too small to see in the game (used by game.py)
-def fewer(n, q, least): return max(least, int(round(n * q))) if LOW else n
+FAR = False          # True makes the shapes for a distance and for casting shadows: no bevels, half as many sides
+def fewer(n, q, least): return max(4 if FAR else least, int(round(n * q * (.42 if FAR else 1)))) if LOW else n
 def mat(layer, col=(1, 1, 1), rep=1.5): return (layer, tuple(col), rep)
 def hexc(h): c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]; return tuple(((v + .055) / 1.055) ** 2.4 if v > .04045 else v / 12.92 for v in c)
 BLACK = mat(PLASTIC, (.016, .017, .019)); DARK = mat(PLASTIC, (.035, .036, .039)); FRAME = mat(PLASTIC, (.028, .030, .034)); TYRE = mat(RUBBER, (.020, .020, .021)); GLS = mat(GLASS, (.012, .017, .020)); CHR = mat(CHROME, (.78, .79, .80)); ALU = mat(CHROME, (.62, .64, .66)); PLATE = mat(TREAD, (1, 1, 1), 1.6); GREYST = mat(STEEL, (.95, .97, 1.0), 1.2)
@@ -15,6 +16,7 @@ AMBER = mat(LAMP, hexc('ff8a12')); RED = mat(LAMP, hexc('b01208')); WHITE = mat(
 
 def rounded(P, r, n=4):
     """polygon with rounded corners; r is one radius or one for each corner"""
+    if FAR and np.max(r) < .07: return [tuple(p) for p in P]
     n = fewer(n, .5, 1); P = [np.array(p, float) for p in P]; R = r if hasattr(r, '__len__') else [r] * len(P); o = []
     for i, p in enumerate(P):
         a, b = P[i - 1] - p, P[(i + 1) % len(P)] - p; la, lb = np.linalg.norm(a), np.linalg.norm(b); q = R[i]
@@ -39,6 +41,9 @@ class Mesh:
     def emit(s, bm, m, smooth=40, xf=None, flip=False):
         """take over a finished bmesh"""
         if xf is not None: bmesh.ops.transform(bm, matrix=xf, verts=bm.verts)
+        if FAR:          # leave out what is too small to see
+            q = np.array([v.co[:] for v in bm.verts]); q = np.sort(np.ptp(q, 0))
+            if q[1] < .045 or q[2] < .13: bm.free(); return
         if s.warp:
             for v in bm.verts: v.co = s.warp(v.co)
         bm.normal_update(); cs = math.cos(math.radians(smooth)); A = {f.index: f.calc_area() for f in (bm.faces.index_update() or bm.faces)}; lay, col, rep = m; M3 = s.M.to_3x3(); sg = -1 if flip else 1; cache = {}
@@ -55,6 +60,7 @@ class Mesh:
         bm.free()
     # ---- shapes
     def box(s, c, d, m, bev=.012, seg=2, r=(0, 0, 0), taper=None, smooth=40):
+        if FAR: bev = 0
         if LOW: seg = 1; bev = bev if sorted(d)[0] > .034 and sorted(d)[1] > .06 else 0
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
         for v in bm.verts:
@@ -64,7 +70,7 @@ class Mesh:
         if bev > 0: bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bev, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
         s.emit(bm, m, smooth, Matrix.Translation(c) @ Euler(r).to_matrix().to_4x4())
     def cyl(s, a, b, r, m, r1=None, n=18, bev=.006, smooth=50):
-        n = fewer(n, .62, 5 if r < .03 else 8); bev = 0 if LOW and r < .09 else bev
+        n = fewer(n, .62, 5 if r < .03 else 8); bev = 0 if FAR or LOW and r < .09 else bev
         a, b = V(a), V(b); d = b - a; bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r if r1 is None else r1, depth=d.length)
         if bev: bmesh.ops.bevel(bm, geom=[e for e in bm.edges if e.calc_face_angle(0) > .9], offset=min(bev, r * .4), segments=1 if LOW else 2, profile=.5, affect='EDGES')
         s.emit(bm, m, smooth, Matrix.Translation((a + b) / 2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
@@ -91,7 +97,7 @@ class Mesh:
         rot = {'z': Matrix.Identity(4), 'x': Matrix.Rotation(math.pi / 2, 4, 'Y'), 'y': Matrix.Rotation(-math.pi / 2, 4, 'X')}[axis]; s.emit(bm, m, smooth, Matrix.Translation(c) @ rot)
     def prism(s, P, z0, z1, m, bev=.015, seg=2, nz=1, xf=None, smooth=38, slices=None, sharp=.5):
         """an outline in x and y, given thickness along z"""
-        seg = fewer(seg, .5, 1); nz = fewer(nz, .6, 1) if nz > 1 else 1; bev = 0 if LOW and abs(z1 - z0) < .013 and bev < .006 else bev
+        seg = fewer(seg, .5, 1); nz = fewer(nz, .6, 1) if nz > 1 else 1; bev = 0 if FAR or LOW and abs(z1 - z0) < .013 and bev < .006 else bev
         A = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(P, P[1:] + P[:1])); P = P if A > 0 else P[::-1]; bm = bmesh.new(); f = bm.faces.new([bm.verts.new((x, y, z0)) for x, y in P]); f.normal_update(); e = bmesh.ops.extrude_face_region(bm, geom=[f]); bmesh.ops.translate(bm, verts=[v for v in e['geom'] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, z1 - z0)); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         if bev: bmesh.ops.bevel(bm, geom=[q for q in bm.edges if q.calc_face_angle(0) > sharp], offset=bev, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
         for k in range(1, nz): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z0 + (z1 - z0) * k / nz), plane_no=(0, 0, 1))
@@ -102,6 +108,7 @@ class Mesh:
         a, b = V(a), V(b); x = (b - a).normalized(); z = x.cross(V(up)).normalized(); y = z.cross(x); s.prism(P, -w / 2, w / 2, m, bev, 2, xf=Matrix.Translation(a) @ Matrix((x, y, z)).transposed().to_4x4())
     def merge(s, o, M=None, mirror=False):
         """add another mesh, moved by M"""
+        if not o.P: return
         M = M or Matrix.Identity(4); A = np.array(M); p = np.array(o.P) @ A[:3, :3].T + A[:3, 3]; n = np.array(o.N) @ A[:3, :3].T
         if mirror: p[:, 2] *= -1; n[:, 2] *= -1; p, n = (q.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3) for q in (p, n))
         U = np.array(o.U); C = np.array(o.C)
