@@ -13,7 +13,7 @@ export function initDebug(g) {
   const sync = () => syncs.forEach(f => f());
 
   tab('Player', p => {
-    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Hut', () => go('hut')], ['Pellet shed', () => go('pellets')], ['Forest', () => go('forest')]]);
+    btns(p, 'Teleport', [['Start', () => go('start')], ['Workbench', () => go('bench')], ['Saw', () => go('saw')], ['Log deck', () => go('deck')], ['Lever', () => go('lever')], ['Stacker', () => go('stacker')], ['Log rack', () => go('rack')], ['Computer', () => go('office')], ['Selling bay', () => go('bay')], ['Road', () => go('truck')], ['Hut', () => go('hut')], ['Pellet shed', () => go('pellets')], ['ATV', () => go('atv')], ['Forest', () => go('forest')]]);
     slider(p, 'Player height', 'tall', .7, 2.3, .05, v => v.toFixed(2) + ' m'); toggle(p, 'Fly through walls', 'fly'); slider(p, 'Walk speed', 'speed', 1, 15, .1); slider(p, 'Jump power', 'jump', 0, 14, .1); slider(p, 'Gravity', 'gravity', 1, 25, .5); slider(p, 'Look sensitivity', 'sens', .3, 3, .05); toggle(p, 'Invert look up/down', 'invert'); slider(p, 'Field of view', 'fov', 45, 95, 1, v => v.toFixed(0) + '°');
   });
   tab('Chopping', p => {
@@ -31,6 +31,10 @@ export function initDebug(g) {
   tab('Pellets', p => {
     btns(p, 'Machines', [['None', () => g.setPlant(0)], ['Sawdust only', () => g.setPlant(60)], ['All', () => g.setPlant(63)]]); btns(p, 'Pellet line', [['Start or stop', () => g.togglePlant()], ['Put a log in', () => g.plantIn(0)], ['Bark', () => g.plantIn(7)], ['Sawdust', () => g.plantIn(8)]]);
     btns(p, 'Bark crate', [['Empty', () => g.fillBark(0)], ['Full', () => g.fillBark(1)]]); btns(p, 'Bags on the pallet', [['Empty', () => g.fillBags(0)], ['1 short', () => g.fillBags(35)], ['Full', () => g.fillBags(36)]]);
+  });
+  tab('ATV', p => {
+    btns(p, 'ATV and wagon', [['Own it', () => g.setAtv(true)], ['Remove it', () => g.setAtv(false)], ['Bring it here', () => { hide(); g.atvHere(); }], ['Park it', () => g.callAtv()]]); slider(p, 'Driving speed', 'atvSpeed', .3, 3, .1, v => v.toFixed(1) + 'x');
+    btns(p, 'On the wagon', [['Empty', () => g.fillWagon(0, 0)], ['Logs', () => g.fillWagon(0, 5)], ['Planks', () => g.fillWagon(5, 45)], ['Bags', () => g.fillWagon(6, 36)]]);
   });
   tab('Selling', p => {
     btns(p, 'Machines owned', [0, 1, 2, 3, 4, 5, 6].map(n => [String(n), () => g.setOwn(n)]));

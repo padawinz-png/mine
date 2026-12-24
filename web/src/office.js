@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { L, SPOT } from './world.js';
 import { Geo, M4 } from './props.js';
 import { rng } from './noise.js';
+import { ATV_PRICE, HOLD } from './atv.js';
 import { MACHINES, PELLET_LINE, BAG, KINDS, WOODS, price, cap, orderText } from './goods.js';
 
 export function buildDesk(mat, colliders) {         // facing -x, at the end of the shed
@@ -31,6 +32,10 @@ export function initOffice(g) {
     Pellets() {
       const own = g.plant(); note('The second shed makes bags of wood pellets, $' + price([BAG, 0]) + ' each. A log makes 4 bags, a sack of bark or sawdust makes 2. You can buy these machines in any order. For pellets from sawdust you need the last four; logs and bark need all six.');
       PELLET_LINE.forEach((m, i) => own >> i & 1 ? row(m.name, m.text, 'Owned') : row(m.name, m.text, '', '$' + m.price, () => g.buyPlant(i), g.inv.money < m.price));
+    },
+    ATV() {
+      note('Drive it out to where you cut, load up, and unload everything at the selling bay in one go. The wagon holds ' + HOLD.log + ' logs, ' + HOLD.plank + ' planks or ' + HOLD.bag + ' bags of pellets, one kind at a time.');
+      if (g.inv.atv) { row('ATV with log wagon', 'Parked where you left it.', 'Owned'); row('Bring it back', 'Puts the ATV and what is on the wagon in front of the sawmill.', '', 'Bring', () => g.callAtv()); } else row('ATV with log wagon', 'It waits for you in front of the sawmill.', '', '$' + ATV_PRICE, () => g.buyAtv(), g.inv.money < ATV_PRICE);
     },
     Orders() {
       const mine = g.inv.orders, off = g.inv.offers; title('Your orders'); if (!mine.length) note('No orders yet. An order pays more than selling the same goods in the ordinary way. Take one below.');

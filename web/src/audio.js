@@ -1,5 +1,5 @@
 // All sounds are synthesised, no audio files needed.
-let C = null, out, rev, noise, wind, mill, chain, plant; export const vol = { master: .8 };
+let C = null, out, rev, noise, wind, mill, chain, plant, quad; export const vol = { master: .8 };
 export function initAudio() {
   if (C) { if (C.state !== 'running') C.resume(); return; }
   const K = window.AudioContext || window.webkitAudioContext; if (!K) return; C = new K(); out = C.createGain(); out.gain.value = vol.master; const cp = C.createDynamicsCompressor(); out.connect(cp).connect(C.destination);
@@ -10,6 +10,7 @@ export function initAudio() {
   const tone = (type, f, cut) => { const o = C.createOscillator(), b = C.createBiquadFilter(), v = C.createGain(); o.type = type; o.frequency.value = f; b.type = 'lowpass'; b.frequency.value = cut; v.gain.value = 0; o.connect(b).connect(v).connect(out); o.start(); return { o, v }; };
   chain = { a: tone('sawtooth', 60, 900), b: tone('square', 31, 500), n: loop(2300, .9, 0) };
   plant = { hum: tone('triangle', 98, 420), grind: loop(520, .8, 0), air: loop(1100, .5, 0) };
+  quad = { a: tone('sawtooth', 40, 520), b: tone('square', 20, 260), n: loop(900, .7, 0) };
   mill = { hiss: loop(180, .7, 0), rattle: loop(1500, .8, 0), whine: tone('sawtooth', 210, 1500), hum: tone('triangle', 52, 300), cut: loop(2600, 1.1, 0) };
 }
 export function suspend(p) { if (C) p ? C.suspend() : C.resume(); }
@@ -17,6 +18,8 @@ export function setVolume(v) { vol.master = v; if (out) out.gain.value = v; }
 let nextBird = 3; export function ambience(t, day) { if (!C || C.state !== 'running') return; wind.v.gain.value = .022 + .014 * Math.sin(t * .35); wind.b.frequency.value = 420 + 160 * Math.sin(t * .23); if (t > nextBird || nextBird > t + 20) { nextBird = t + 2.5 + Math.random() * 7; if (day > .3) { const f = 2300 + Math.random() * 1700, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) setTimeout(() => C && chirp(f * (1 + .12 * Math.random())), i * 130); } } }
 // the sawmill's running sound: pow is engine speed, cut is how hard a blade is working, near values are loudness by distance
 export function sawSound(on, rev, cut) { if (!C || C.state !== 'running') return; const t = C.currentTime, s = (p, v) => p.setTargetAtTime(v, t, .04), w = 1 + .05 * Math.sin(t * 31); s(chain.a.v.gain, on * (.05 + .11 * rev)); s(chain.b.v.gain, on * (.05 + .06 * rev)); s(chain.a.o.frequency, (48 + 150 * rev - 34 * cut) * w); s(chain.b.o.frequency, (24 + 75 * rev - 17 * cut) * w); s(chain.n.v.gain, on * (.01 + .05 * rev + .22 * cut)); }
+// the engine of the ATV; rev goes from 0 to 1
+export function atvSound(rev, thr) { if (!C || C.state !== 'running') return; const t = C.currentTime, s = (p, v) => p.setTargetAtTime(v, t, .06), on = Math.min(1, rev * 6), w = 1 + .06 * Math.sin(t * 23) * (1 - rev); s(quad.a.v.gain, on * (.05 + .07 * thr)); s(quad.b.v.gain, on * (.09 + .04 * thr)); s(quad.a.o.frequency, (22 + 105 * rev) * w); s(quad.b.o.frequency, (11 + 52 * rev) * w); s(quad.n.v.gain, on * (.008 + .035 * rev)); }
 let beat = 0; export function machines(pow, cut, near, engine, turn) {
   if (!C || C.state !== 'running') return; const t = C.currentTime, set = (p, v) => p.setTargetAtTime(v, t, .06), g = near * near;
   set(mill.hum.v.gain, .16 * pow * engine); set(mill.hum.o.frequency, 26 + 26 * pow); set(mill.rattle.v.gain, .035 * pow * g); set(mill.whine.v.gain, (.016 * pow + .05 * cut) * g); set(mill.whine.o.frequency, 60 + 240 * pow - 45 * cut); set(mill.cut.v.gain, .34 * cut * g); set(mill.hiss.v.gain, .05 * pow * engine);
@@ -39,6 +42,7 @@ export function play(k) {
   else if (k === 'pick') { ping(330 * r, .25, .08, 'triangle'); ping(495 * r, .2, .12, 'triangle'); }
   else if (k === 'sharpen') { for (let i = 0; i < 3; i++) setTimeout(() => C && (burst(5200, 3, .5, .28), ping(3400, .05, .35)), i * 300); }
   else if (k === 'wood') { ping(170 * r, .6, .13, 'triangle'); burst(700, 1.5, .5, .08); }
+  else if (k === 'horn') { ping(392, .30, .5, 'square'); ping(494, .24, .5, 'square'); }
   else if (k === 'swing') burst(700 * r, 1.2, .14, .16);
   else if (k === 'fire') burst(1800 + 2600 * Math.random(), 1.2, .015 + .05 * Math.random() ** 3, .02 + .05 * Math.random());
   else if (k === 'step') { burst(900 * r, .6, .11, .07); burst(220, .7, .16, .08, 'lowpass'); }
