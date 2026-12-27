@@ -1,13 +1,13 @@
 // Pine Hollow: the farm game. This file joins the rules (sim.js) to the 3D world, the farmer, the camera and the controls.
 import * as THREE from 'three';
-import { FIELD, HUT, BARN, COOP, POND, LAKE, BOX, BED, STOVE, RADIO, PLAZA, EDGE, groundH, inHut, inBarn, inCoop, open, shore } from './world.js';
+import { FIELD, HUT, BARN, COOP, POND, LAKE, BOX, BED, WAKE, STOVE, RADIO, PLAZA, EDGE, groundH, inHut, onStep, inBarn, inCoop, open, shore } from './world.js';
 import { ITEMS, TOOLS, CROPS, SHOPS, PEOPLE, WEATHER, CAN, ANIMALS, SEASONS } from './data.js';
 import * as sim from './sim.js';
 import { makeMaterial, leafDepth, loadTextures, shared } from './material.js';
 import { buildSky } from './props.js';
 import { groundMap, buildGround, buildWater, buildPlants, Trees, Sky2 } from './land.js';
 import { buildBarn, buildCoop, buildOutside, buildVillage, COUNTER, NEST, HATCH, PIER } from './buildings.js';
-import { buildHut } from './hut.js';
+import { buildHouse } from './house.js';
 import { Field, tileAt, tileX, tileZ } from './field.js';
 import { Herd } from './herd.js';
 import { Folk } from './folk.js';
@@ -29,8 +29,8 @@ addEventListener('error', e => log('ERROR ' + e.message + ' @' + (e.lineno || '?
 
 const S = { ...DEFAULTS, ...(store.get('farm.settings') || {}) }, first = !store.get('farm.save'), st = sim.repair(store.get('farm.save'));      // the save of the lumberjack game is left alone
 if (!st.held || !(TOOLS[st.held] || ITEMS[st.held])) st.held = 'hoe';
-const START = [-8.2, -9.4, 0], P = { x: START[0], y: 0, z: START[1], h: START[2], vx: 0, vz: 0, step: 0 }, view = { yaw: 0, pitch: -.72, x: 0, y: 0, z: 0, near: 0 };
-if (Array.isArray(st.pos) && st.pos.length === 3 && st.pos.every(Number.isFinite)) [P.x, P.z, P.h] = st.pos;
+const START = [-10.7, -8.6, 0], P = { x: START[0], y: 0, z: START[1], h: START[2], vx: 0, vz: 0, step: 0 }, view = { yaw: 0, pitch: -.72, x: 0, y: 0, z: 0, near: 0 };
+if (Array.isArray(st.pos) && st.pos.length === 3 && st.pos.every(Number.isFinite)) { [P.x, P.z, P.h] = st.pos; if (st.house !== 2 && P.x > -17 && P.x < -4 && P.z > -21 && P.z < -9) [P.x, P.z, P.h] = START; } st.house = 2;      // the house was somewhere else before version 5.1
 let renderer, scene, cam, vm, vmCam, sky, sun, hemi, lamp, vSun, vHemi, mat, matC, matBody, matGrass, matDS, matLeaf, matTool, plants, trees, water, wx, field, herd, folk, tilda, doll, hut, ui, pm, envRT, shineRT, hands, held, heldK = '', vHand, bobber, boxes, lampList = [];
 const solids = [], cutaways = [], blobs = [];
 let ready = false, paused = false, talkPause = false, time = 0, shadowDirty = true, lastShadow = V3(1e9), dynScale = 1, saveT = 0, lampM;
@@ -49,7 +49,7 @@ async function init() {
   const t0 = performance.now(); load(.35, 'Shaping the valley'); await tick(); scene.add(buildGround(makeMaterial({}, { ground: groundMap() }))); water = buildWater(); scene.add(water.group);
   load(.5, 'Growing the forest'); await tick(); trees = new Trees(matLeaf, leafDepth()); scene.add(trees.group); plants = buildPlants(mat, matGrass, matLeaf, trees); scene.add(plants.group);
   load(.7, 'Building the farm'); await tick(); const add = (g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; scene.add(q); return q; }, colour = { vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, envMapIntensity: .3 };
-  { const m = cutaway((x, z) => inHut(x, z, -.1), 1.35)({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }); hut = buildHut(m, solids); scene.add(hut.group); cutaways[0].hut = true; } add(buildBarn(solids).build(), cutaway((x, z) => inBarn(x, z, -.1), 1.45)(colour, { gloss: true })); add(buildCoop(solids).build(), cutaway((x, z) => inCoop(x, z, -.1), 1.2)(colour, { gloss: true }));
+  hut = buildHouse(cutaway((x, z) => inHut(x, z, -.05), HUT.floor + 1.35)(colour, { gloss: true }), matC, solids); scene.add(hut.group); cutaways[0].hut = true; add(buildBarn(solids).build(), cutaway((x, z) => inBarn(x, z, -.1), 1.45)(colour, { gloss: true })); add(buildCoop(solids).build(), cutaway((x, z) => inCoop(x, z, -.1), 1.2)(colour, { gloss: true }));
   add(buildOutside(solids).build(), matC); { const v = buildVillage(solids, models); for (const k of v.list) add(k.build(), matC); lampList = [...v.lamps, V3(BARN.x, 2.3, BARN.z), V3(COOP.x, 1.8, COOP.z)]; } hut.lamp.home = true; lampList.push(hut.lamp);
   field = new Field(st, mat, matC); scene.add(field.group); wildThings();
   load(.82, 'Waking everyone up'); await tick(); herd = new Herd(st, matBody); scene.add(herd.group); herd.sync(true); folk = new Folk(matBody); scene.add(folk.group); folk.sync(st, true); doll = new Doll('farmer', matBody); scene.add(doll.group); held = new THREE.Mesh(new THREE.BufferGeometry(), matBody); held.receiveShadow = true;
@@ -183,7 +183,7 @@ function bought(shop, id) { if (ANIMALS[id]) { herd.sync(); ui.say(`${st.animals
 let eggMesh; function eggs() { if (!eggMesh) { eggMesh = new THREE.InstancedMesh(models.good('egg'), matC, 12); eggMesh.frustumCulled = false; scene.add(eggMesh); } eggMesh.count = Math.min(12, st.eggs); for (let i = 0; i < eggMesh.count; i++) eggMesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(COOP.x + .75 + (i % 4) * .66 + (i > 3 ? .1 : -.04) * (i > 7 ? -1 : 1), .48, COOP.z - COOP.d / 2 + .42 + (i > 7 ? .1 : 0))); eggMesh.instanceMatrix.needsUpdate = true; }
 
 // ---------- the end of a day
-function nextDay(how) { let news = []; stopFishing(); ui.night(() => news, () => { news = sim.sleep(st, how); doll.act = null; doll.root.rotation.x = 0; P.x = BED.x - .2; P.z = BED.z + 1.15; P.h = 0; view.yaw = 0; P.y = floorAt(P.x, P.z); morning(); save(); }); }
+function nextDay(how) { let news = []; stopFishing(); ui.night(() => news, () => { news = sim.sleep(st, how); doll.act = null; doll.root.rotation.x = 0; P.x = WAKE.x; P.z = WAKE.z; P.h = 0; view.yaw = 0; P.y = floorAt(P.x, P.z); morning(); save(); }); }
 function morning() { field.refresh(); wildThings(); eggs(); herd.sync(true); folk.sync(st, true); placeTilda(true); applyTime(true); applySeason(); changed(); warned = 0; }
 const toBed = () => { play('click'); nextDay('bed'); };
 function faint() { if (doll.act === 'faint' || ui.open) return; play('thud'); doll.play('faint', 1.4, 2); doll.onEnd = () => nextDay('faint'); }
@@ -197,7 +197,7 @@ function setTime(m) { st.min = m; folk.sync(st, true); placeTilda(); applyTime(t
 
 // ---------- walking
 const RAD = .26, STEP = .4;
-function floorAt(x, z) { let h = groundH(x, z); if (x > PIER.x0 && x < PIER.x1 && z > PIER.z0 && z < PIER.z1) h = PIER.y; if (inBarn(x, z, -.1) || inCoop(x, z, -.1)) h = Math.max(h, .12); for (const b of solids) if (b.max[1] < h + STEP && b.max[1] > h && x > b.min[0] - .1 && x < b.max[0] + .1 && z > b.min[2] - .1 && z < b.max[2] + .1) h = b.max[1]; return h; }
+function floorAt(x, z) { let h = groundH(x, z); if (x > PIER.x0 && x < PIER.x1 && z > PIER.z0 && z < PIER.z1) h = PIER.y; if (inBarn(x, z, -.1) || inCoop(x, z, -.1)) h = Math.max(h, .12); if (inHut(x, z, .1) || onStep(x, z)) h = Math.max(h, HUT.floor); for (const b of solids) if (b.max[1] < h + STEP && b.max[1] > h && x > b.min[0] - .1 && x < b.max[0] + .1 && z > b.min[2] - .1 && z < b.max[2] + .1) h = b.max[1]; return h; }
 function collide() {
   trees.push(P, RAD); herd.push(P, RAD); folk.push(P, RAD); tilda.push(P, RAD); for (const w of wild.list) if (w.stump !== undefined) { const dx = P.x - w.x, dz = P.z - w.z, d = Math.hypot(dx, dz) || .01; if (d < .62) { P.x += dx / d * (.62 - d); P.z += dz / d * (.62 - d); } }
   for (const b of solids) { if (b.max[1] < P.y + STEP) continue; const cx = clamp(P.x, b.min[0], b.max[0]), cz = clamp(P.z, b.min[2], b.max[2]), dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < RAD) { if (d > 1e-4) { P.x += dx / d * (RAD - d); P.z += dz / d * (RAD - d); } else { const e = [P.x - b.min[0], b.max[0] - P.x, P.z - b.min[2], b.max[2] - P.z], i = e.indexOf(Math.min(...e)); if (i === 0) P.x = b.min[0] - RAD; if (i === 1) P.x = b.max[0] + RAD; if (i === 2) P.z = b.min[2] - RAD; if (i === 3) P.z = b.max[2] + RAD; } } }
@@ -210,7 +210,7 @@ function move(dt) {
   const s = Math.sin(view.yaw), c = Math.cos(view.yaw), sp = S.speed * (charge ? .25 : st.tired > 60 ? .7 : 1), tx = (c * mx - s * my) * sp, tz = (-s * mx - c * my) * sp, a = Math.min(1, dt * 12); P.vx += (tx - P.vx) * a; P.vz += (tz - P.vz) * a; const v = Math.hypot(P.vx, P.vz); if (v > .12) { const n = Math.max(1, Math.ceil(v * dt / .12)); for (let i = 0; i < n; i++) { const ox = P.x, oz = P.z; P.x += P.vx * dt / n; P.z += P.vz * dt / n; if (!S.fly) collide(); if (!S.fly && wet(P.x, P.z) && !wet(ox, oz)) { if (!wet(P.x, oz)) P.z = oz; else if (!wet(ox, P.z)) P.x = ox; else { P.x = ox; P.z = oz; } } } if (third() && l > .1) P.h += clamp(norm(Math.atan2(P.vx, P.vz) - P.h), -12 * dt, 12 * dt); P.step += v * dt; if (P.step > 1.1) { P.step -= 1.1; play('step'); } } else if (!S.fly) collide();
   if (!third()) P.h = view.yaw + Math.PI; const f = floorAt(P.x, P.z); P.y += clamp(f - P.y, -dt * 5, dt * 5); if (!Number.isFinite(P.x + P.z + P.y)) { log('Position was lost, returned to the start'); [P.x, P.z, P.h] = START; P.y = 0; } P.v = v; return v;
 }
-function teleport(w) { const t = { house: [-7.4, -11.6, Math.PI], bed: [BED.x, BED.z + 1.2, Math.PI], field: [-20, 1.5, -Math.PI / 2], barn: [BARN.x, BARN.z + 2, Math.PI], coop: [COOP.x, COOP.z + 1, Math.PI], pond: [POND.x + 3.4, POND.z, -1.57], lake: [-2, 23.8, 0], square: [PLAZA.x, PLAZA.z + 5, Math.PI], store: 0, smith: 0, ranch: 0, cafe: 0, wood: 0 }, q = t[w] || [COUNTER[w].x, COUNTER[w].cz, Math.PI]; [P.x, P.z, P.h] = q; view.yaw = third() ? 0 : P.h - Math.PI; P.y = floorAt(P.x, P.z); P.vx = P.vz = 0; view.x = P.x; view.y = P.y; view.z = P.z; stopFishing(); shadowDirty = true; }
+function teleport(w) { const t = { house: [HUT.x + HUT.door, HUT.z + 5.2, Math.PI], bed: [WAKE.x, WAKE.z, Math.PI], field: [-20, 1.5, -Math.PI / 2], barn: [BARN.x, BARN.z + 2, Math.PI], coop: [COOP.x, COOP.z + 1, Math.PI], pond: [POND.x + 3.4, POND.z, -1.57], lake: [-2, 23.8, 0], square: [PLAZA.x, PLAZA.z + 5, Math.PI], store: 0, smith: 0, ranch: 0, cafe: 0, wood: 0 }, q = t[w] || [COUNTER[w].x, COUNTER[w].cz, Math.PI]; [P.x, P.z, P.h] = q; view.yaw = third() ? 0 : P.h - Math.PI; P.y = floorAt(P.x, P.z); P.vx = P.vz = 0; view.x = P.x; view.y = P.y; view.z = P.z; stopFishing(); shadowDirty = true; }
 
 // ---------- light, weather and season
 const Cc = h => new THREE.Color(h), mixC = (a, b, t) => Cc(a).lerp(Cc(b), t), sunDir = V3(); let day = 1, envT = 0;
@@ -219,9 +219,9 @@ function applyTime(env) {
   sun.color.copy(el < 0 ? Cc(0x8fa8d8) : mixC(0xfff0da, 0xff9a52, gold)); sun.intensity = (el < 0 ? .75 * S.night * ss(0, -.12, el) : 3.6 * ss(0, .16, el)) * (1 - grey * .78); hemi.color.copy(mixC(0x5870a8, 0xbdd3ee, day)); hemi.groundColor.copy(mixC(0x1c2230, 0x8b7d66, day)); hemi.intensity = 1.15 * S.night * (1 - day) + 1.75 * day * (1 + grey * .12);
   const u = sky.material.uniforms, g = mixC(0x20262e, 0x9aa6b0, day); u.top.value.copy(mixC(0x050a18, 0x2f6fb5, day)).lerp(g, grey * .85); u.hor.value.copy(mixC(0x0c1424, 0xb4cbe0, day).lerp(Cc(0xf0a878), gold * .75)).lerp(g, grey * .7); u.cloud.value.copy(mixC(0x10151f, 0xf4f1ec, day).lerp(Cc(0xffb98f), gold * .7)).multiplyScalar(1 - grey * .3); u.sunC.value.copy(el < 0 ? Cc(0x9db4e0).multiplyScalar(.26) : sun.color).multiplyScalar(1 - grey); u.sun.value.copy(sunDir); u.star.value = (1 - day) * (1 - grey); scene.fog.color.copy(u.hor.value).multiplyScalar(.94);
   const w = water.u; w.sky.value.copy(u.hor.value); w.sun.value.copy(sunDir); w.sunC.value.copy(sun.color).multiplyScalar(sun.intensity * .4); w.day.value = day; bitMesh.material.emissive.setScalar(0); shadowDirty = true;
-  if (env) { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matC.envMap = matBody.envMap = matTool.envMap = tilda.mat.envMap = envRT.texture; for (const c of cutaways) for (const q of c.mats) if (!c.hut) q.envMap = envRT.texture; hut.shine(envRT.texture); if (o) o.dispose(); m.geometry.dispose(); }
+  if (env) { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 12), sky.material); s.add(m); const o = envRT; envRT = pm.fromScene(s, 0, .1, 20); matC.envMap = matBody.envMap = matTool.envMap = tilda.mat.envMap = envRT.texture; for (const c of cutaways) for (const q of c.mats) q.envMap = envRT.texture; if (o) o.dispose(); m.geometry.dispose(); }
 }
-function applySeason() { const s = sim.seasonOf(st.day); shared.uSeason.value = s; shared.uSnow.value = s === 3 ? .92 : 0; water.u.ice.value = s === 3 ? 1 : 0; for (const m of plants.flowers) m.visible = s < 2; const k = [1, 1, .75, .22][s]; for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass * k); shadowDirty = true; }
+function applySeason() { const s = sim.seasonOf(st.day); shared.uSeason.value = s; shared.uSnow.value = s === 3 ? .92 : 0; water.u.ice.value = s === 3 ? 1 : 0; hut.season(s); for (const m of plants.flowers) m.visible = s < 2; const k = [1, 1, .75, .22][s]; for (const m of plants.grass) m.count = Math.round(m.userData.full * S.grass * k); shadowDirty = true; }
 function applySettings() {
   scene.fog.near = 40 / S.fog; scene.fog.far = S.fog < .05 ? 1e6 : 620 / S.fog; shared.uFull.value = S.fullbright ? 1 : 0; for (const m of [mat, matC, matBody, matGrass, matDS, matLeaf]) m.wireframe = S.wire; setVolume(S.volume); setMusic(S.music); const ms = [0, 1024, 2048][S.shadows]; sun.castShadow = ms > 0; if (ms && sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } applySeason(); applyTime(false); $('stats').style.display = S.stats ? 'block' : 'none'; setView(S.view, lastView === S.view);
   if (boxes) { scene.remove(boxes); boxes = null; } if (S.colliders) { boxes = new THREE.Group(); for (const b of solids) boxes.add(new THREE.Box3Helper(new THREE.Box3(V3(...b.min), V3(...b.max)), 0xffaa33)); scene.add(boxes); } resize(); store.set('farm.settings', S);
@@ -240,9 +240,9 @@ function step(dt) {
   // camera
   if (third()) { const d = S.dist * (tall() ? 1.25 : 1) * (inside ? .72 : 1), k = Math.min(1, dt * 7); view.x += (P.x - view.x) * k; view.y += (P.y - view.y) * k; view.z += (P.z - view.z) * k; view.d = (view.d || d) + (d - (view.d || d)) * k; const cp = Math.cos(view.pitch), sy = Math.sin(view.yaw), cy = Math.cos(view.yaw), y = -Math.sin(view.pitch); cam.position.set(view.x + sy * cp * view.d, view.y + .9 + y * view.d, view.z + cy * cp * view.d); cam.position.y = Math.max(cam.position.y, groundH(cam.position.x, cam.position.z) + .6); cam.rotation.set(view.pitch, view.yaw, 0); shared.uSee.value.set(view.x, view.y + 1, view.z, 1); }
   else { const b = P.step / 1.1 * Math.PI; cam.position.set(P.x, P.y + 1.52 + Math.abs(Math.sin(b)) * .025 * Math.min(1, v), P.z); cam.rotation.set(view.pitch, view.yaw, 0); shared.uSee.value.w = 0; } cam.updateMatrixWorld();
-  animBits(dt); drawBlobs(); trees.detail(P, S.treeQ); hut.update(dt, P, () => { }, play); const kind = st.weather, dark = 1 - day; wx.update(dt, third() ? V3(view.x, view.y + 2, view.z) : cam.position, inside ? 'sun' : kind, day);
+  animBits(dt); drawBlobs(); trees.detail(P, S.treeQ); hut.update(dt, P, play); hut.lampFor(P); const kind = st.weather, dark = 1 - day; wx.update(dt, third() ? V3(view.x, view.y + 2, view.z) : cam.position, inside ? 'sun' : kind, day);
   if (kind === 'storm' && !paused && Math.random() < dt * .05) { flash = .35; setTimeout(() => play('thunder'), 500 + Math.random() * 1500); } flash = Math.max(0, flash - dt); renderer.toneMappingExposure = 1.04 + (flash > .25 || flash > .05 && flash < .12 ? 1.2 : 0);
-  let bl = null, bd = 1e9; for (const l of lampList) { const d = Math.hypot(l.x - P.x, l.z - P.z) - (l.home ? .5 : 0); if (d < bd) { bd = d; bl = l; } } lamp.position.set(bl.x, bl.y, bl.z); lamp.intensity = (bl.home ? 6 : inside ? 3 + 9 * dark : 16 * ss(.35, .9, dark)) * (1 + .05 * Math.sin(time * 11)) * ss(26, 12, bd); lamp.distance = bl.home ? 7 : 14;
+  let bl = null, bd = 1e9; for (const l of lampList) { const d = Math.hypot(l.x - P.x, l.z - P.z) - (l.home ? .5 : 0); if (d < bd) { bd = d; bl = l; } } lamp.position.set(bl.x, bl.y, bl.z); lamp.intensity = (bl.home ? 3 + 2.5 * dark : inside ? 3 + 9 * dark : 16 * ss(.35, .9, dark)) * (1 + .05 * Math.sin(time * 11)) * ss(26, 12, bd); lamp.distance = bl.home ? 9 : 14;
   shared.uDay.value = hemi.intensity; if (!third()) { const inv = cam.matrixWorld.clone().invert(); vSun.position.copy(sunDir).transformDirection(inv).multiplyScalar(5); vSun.color.copy(sun.color); vSun.intensity = sun.intensity * (inside ? .15 : .7); vHemi.color.copy(hemi.color); vHemi.groundColor.copy(hemi.groundColor); vHemi.intensity = hemi.intensity * (inside ? .75 : 1); vHemi.position.set(0, 1, 0).transformDirection(inv); }
   ambience(time, kind === 'sun' || kind === 'cloud' ? day * (sim.seasonOf(st.day) === 3 ? .2 : 1) : 0); weatherSound(kind, !!inside); music(sim.seasonOf(st.day), st.day, dark > .5, S.music > 0); sky.position.copy(cam.position); if (!paused) scan(dt); if (!paused && (saveT -= dt) < 0) { saveT = 12; save(); }
 }

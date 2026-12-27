@@ -19,7 +19,7 @@ function shed(B, col, [door, H, rise], windows, inside) {
   for (const [a, b, side] of windows) { const e = side === 'x' ? [a, .02 + d, .7, .05] : [w + .02, a, .05, .7]; K.box(x + e[0], b, z + e[1], e[2], .55, e[3], 0x9fc4d8, { lay: PAINT }); for (const q of [-.29, .29]) K.box(x + e[0], b + q, z + e[1] + .01, e[2] + .12, .07, e[3] + .04, 0xf5efe2, WALL); }
   const eave = H; for (const e of [-1, 1]) { for (let i = 0; i < 10; i++) { const a = -d + (i + .5) * 2 * d / 10, h = rise * (1 - Math.abs(a) / d); if (h > .08) K.box(x + e * w, eave + h / 2, z + a, .08, h, 2 * d / 10 - .01, red, { lay: L.TIMBER, scale: .9, gain: 2 * (.9 + .2 * R()) }); } } roof(K, x, eave, z, w, d, rise, 0xb8aea0, R); for (let a = -w; a <= w + .1; a += w / 2) K.box(x + a, H + .02, z, .12, .14, 2 * d, WHITE, BEAM); inside(K, x, z, w, d, R);
   // it is darker under the roof
-  for (let i = 0; i < K.p.length; i += 3) { const a = K.p[i] + K.n[i] * .15 - x, b = K.p[i + 2] + K.n[i + 2] * .15 - z, y = K.p[i + 1] + K.n[i + 1] * .12; if (Math.abs(a) < w - .05 && Math.abs(b) < d - .05 && y < H + rise * (1 - Math.abs(b) / d) - .02) K.d[i + 1] = .72; }
+  for (let i = 0; i < K.p.length; i += 3) { const a = K.p[i] + K.n[i] * .15 - x, b = K.p[i + 2] + K.n[i + 2] * .15 - z, y = K.p[i + 1] + K.n[i + 1] * .12; if (Math.abs(a) < w - .05 && Math.abs(b) < d - .05 && y < H + rise * (1 - Math.abs(b) / d) - .02) K.d[i + 1] = .62; }
   return K;
 }
 const trough = (K, x, z, l) => { K.box(x, .22, z, l, .06, .42, WHITE, { ...BOARD, grain: 'x' }); for (const s of [-1, 1]) { K.box(x, .36, z + s * .22, l, .26, .05, WHITE, { ...BOARD, grain: 'x' }, [s * .18, 0, 0]); K.box(x + s * (l / 2 - .02), .28, z, .06, .36, .46, WHITE, BOARD); } };
@@ -39,7 +39,7 @@ export function buildOutside(col) {
   // the shipping box
   { const { x, z } = BOX; K.box(x, .42, z, 1.5, .72, .95, WHITE, { ...BOARD, grain: 'x' }); for (const s of [-1, 1]) { K.box(x + s * .72, .42, z, .1, .8, 1.0, 0x8a3a2a, WALL); } K.box(x, .84, z - .05, 1.62, .07, 1.1, 0xb8402c, { ...WALL, gain: 1.4 }, [.06, 0, 0]); K.box(x, .5, z + .49, .5, .28, .03, 0xf5efe2, WALL); solid(col, x - .8, z - .55, x + .8, z + .55, .9); }
   // a letter box, a scarecrow and a jetty
-  { K.box(-7.6, .55, -10.2, .08, 1.1, .08, WHITE, BEAM); K.box(-7.6, 1.18, -10.2, .24, .22, .40, 0xb8402c, WALL); solid(col, -7.75, -10.35, -7.45, -10.05, 1.3); }
+  { K.box(-9.5, .55, -9.6, .08, 1.1, .08, WHITE, BEAM); K.box(-9.5, 1.18, -9.6, .24, .22, .40, 0xb8402c, WALL); solid(col, -9.65, -9.75, -9.35, -9.45, 1.3); }
   { const x = FIELD.x + FIELD.w + .9, z = FIELD.z + 8.5; K.box(x, .8, z, .07, 1.7, .07, WHITE, BEAM); K.box(x, 1.25, z, 1.3, .06, .06, WHITE, { ...BEAM, grain: 'x' }); K.box(x, 1.08, z, .42, .56, .24, WHITE, { lay: L.CLOTH, scale: 2 }); for (const s of [-1, 1]) { K.box(x + s * .4, 1.24, z, .46, .16, .16, WHITE, { lay: L.CLOTH, scale: 2 }); for (let i = 0; i < 5; i++) K.leaf(V3(x + s * .6, 1.24, z), V3(s, (i - 2) * .3, (i % 2) - .5), .16, .02, 0xe0c060); } K.ball(x, 1.52, z, .15, .16, .15, 0xe6cf98); K.lathe([[.34, 0], [.16, .04], [.13, .2], [.001, .24]], M4(x, 1.60, z, .1, 0, .08), WHITE, { lay: L.STRAW, scale: 4, seg: 12 }); for (const s of [-1, 1]) K.ball(x + s * .055, 1.54, z + .14, .018, .022, .01, 0x1a1412); solid(col, x - .15, z - .15, x + .15, z + .15, 1.7); }
   { const x = -2, y = .06; for (let i = 0; i < 16; i++) K.box(x, y, 20.2 + i * .3, 1.7, .06, .27, WHITE, { ...BOARD, grain: 'x' }); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) K.cyl(x + s * .8, -.5, 20.6 + i * 1.4, .09, .09, 1.7, WHITE, BEAM); }
   return K;

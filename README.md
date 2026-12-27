@@ -26,7 +26,7 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 - `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card
 - `web/src/world.js` where everything is and the shape of the ground
 - `web/src/land.js` ground, water, forest, grass, rain and snow
-- `web/src/buildings.js` barn, coop, fences, village; `web/src/hut.js` the farmhouse (its furniture comes from `tools/hut/furniture.py`)
+- `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it
 - `web/src/field.js` soil, plants and debris in the field
 - `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
 - `web/src/herd.js` how animals move; `web/src/folk.js` how villagers move
@@ -35,7 +35,7 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 - `web/src/material.js` the shared textured material, with seasons and snow; textures come from `tools/textures.py`
 - `web/src/foliage.js` the shapes of the trees; `tools/foliage.py` paints their branches
 - `web/src/debug.js` debug menu and update screen
-- `tools/truck/kit.py` and `tools/mill/machines.py` helpers that the furniture script uses
+- `tools/truck/kit.py` a helper that the model script of Tilda uses
 - `android/` the Android app: full screen WebView host and the updater
 
 ## Build
