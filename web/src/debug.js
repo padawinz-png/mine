@@ -1,4 +1,5 @@
 // The debug menu: everything needed to test the game on the phone, plus the in-app updater.
+import { tap } from './ui.js';
 import { CROPS, LEVELS, CAN, SEASONS, WEATHER } from './data.js';
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export function initDebug(g) {
@@ -55,6 +56,6 @@ export function initDebug(g) {
   const go = w => { hide(); g.teleport(w); };
   const upd = () => { if (cur !== 'Info') return; const r = g.renderer(), m = performance.memory, c = r.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); info.textContent = `Version      ${g.version()}\nFPS          ${g.stats.fps.toFixed(0)}  (${g.stats.ms.toFixed(1)} ms)\nTriangles    ${g.stats.tris.toLocaleString()}\nDraw calls   ${g.stats.calls}\nResolution   ${r.domElement.width} x ${r.domElement.height}\nPosition     ${g.P.x.toFixed(2)}, ${g.P.y.toFixed(2)}, ${g.P.z.toFixed(2)}\nDay          ${st.day + 1}, ${Math.floor(st.min / 60)}:${String(Math.floor(st.min % 60)).padStart(2, '0')}\nMemory       ${m ? (m.usedJSHeapSize / 1048576).toFixed(0) + ' MB' : 'n/a'}\nGPU          ${x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'n/a'}\nBrowser      ${(navigator.userAgent.match(/Chrome\/[\d.]+/) || ['?'])[0]}`; logv.textContent = g.logs.slice(-60).reverse().join('\n') || 'Log is empty.'; };
   const show = () => { sync(); root.classList.add('on'); g.pause(true); timer = setInterval(upd, 500); upd(); }, hide = () => { if (!root.classList.contains('on')) return; root.classList.remove('on'); g.pause(false); clearInterval(timer); };
-  close.onclick = hide; document.getElementById('dbg').onclick = () => root.classList.contains('on') ? hide() : g.ui().open || show(); const back = window.onBack; window.onBack = () => { if (root.classList.contains('on')) { hide(); return true; } return back(); };
+  close.onclick = hide; tap(document.getElementById('dbg'), () => root.classList.contains('on') ? hide() : g.ui().open || show()); const back = window.onBack; window.onBack = () => { if (root.classList.contains('on')) { hide(); return true; } return back(); };
   T.Farm.b.click();
 }

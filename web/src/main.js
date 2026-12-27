@@ -15,7 +15,7 @@ import { Doll } from './people.js';
 import { Npc, HOME } from './npc.js';
 import { makeHands } from './hands.js';
 import * as models from './models.js';
-import { makeUI, clock, money } from './ui.js';
+import { makeUI, tap, clock, money } from './ui.js';
 import { initAudio, play, ambience, setVolume, setMusic, music, weatherSound, suspend } from './audio.js';
 import { initDebug } from './debug.js';
 import { ss, rng } from './noise.js';
@@ -265,7 +265,7 @@ function setupInput() {
   addEventListener('pointermove', e => { if (e.pointerId === sid) { let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy), m = 52, v = Math.min(1, l / m), k = v < .14 ? 0 : v / (l || 1); input.mx = dx * k; input.my = -dy * k; if (l > m) { dx *= m / l; dy *= m / l; } nub.style.transform = `translate(${dx}px,${dy}px)`; return; } const q = look.get(e.pointerId); if (!q) return; if (look.size === 2) { q[0] = e.clientX; q[1] = e.clientY; const [a, b] = [...look.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch && third()) S.dist = clamp(S.dist * pinch / d, 5, 18); pinch = d; return; } turn(e.clientX - q[0], e.clientY - q[1]); q[0] = e.clientX; q[1] = e.clientY; });
   const end = e => { if (e.pointerId === sid) { sid = null; input.mx = input.my = 0; nub.style.transform = ''; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; } look.delete(e.pointerId); pinch = 0; }; addEventListener('pointerup', end); addEventListener('pointercancel', end); addEventListener('wheel', e => { if (third()) S.dist = clamp(S.dist * (1 + e.deltaY * .001), 5, 18); }, { passive: true });
   const b = $('mine'), down = () => { initAudio(); if (paused) return; pressed = true; holdT = 0; b.classList.add('press'); press(); }, up = () => { b.classList.remove('press'); if (pressed || charge) release(); }; b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); down(); }); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
-  $('use').addEventListener('pointerdown', () => { initAudio(); useNow(); }); $('buy').addEventListener('pointerdown', () => { initAudio(); useTwo(); }); $('viewb').onclick = () => { initAudio(); setView(third() ? 'first' : 'third'); };
+  $('use').addEventListener('pointerdown', () => { initAudio(); useNow(); }); $('buy').addEventListener('pointerdown', () => { initAudio(); useTwo(); }); tap($('viewb'), () => { initAudio(); setView(third() ? 'first' : 'third'); });
   addEventListener('keydown', e => { if (e.repeat || e.target.tagName === 'INPUT') return; input.keys[e.code] = true; initAudio(); if (e.code === 'Space' || e.code === 'KeyE') { if (ui.open) ui.open === 'talk' && $('talk').click(); else down(); e.preventDefault(); } if (e.code === 'KeyR') useNow(); if (e.code === 'KeyT') useTwo(); if (e.code === 'KeyV') $('viewb').click(); if (e.code === 'KeyB') ui.open === 'book' ? ui.close() : !ui.open && ui.book(); if (e.code === 'Escape') ui.back(); if (/^Digit\d$/.test(e.code)) { const c = $('bar2').children[(+e.code[5] + 9) % 10]; if (c && !paused) c.click(); } }); addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Space' || e.code === 'KeyE') up(); });
   addEventListener('blur', () => { input.keys = {}; up(); }); document.addEventListener('contextmenu', e => e.preventDefault()); window.onAppPause = () => { save(); suspend(true); halted = true; }; window.onAppResume = () => { suspend(false); halted = false; }; document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 }
