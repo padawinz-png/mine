@@ -128,8 +128,8 @@ for q in ('owood','lwood'): L.append((q,np.clip(W_[1]*np.array(TINT[q]),0,1),W_[
 # 28 oak leaves, 29 larch needles in autumn gold
 c,h=scatter(1500,281,leaf,'#141d08',['31511a','3f6322','4c7428','2a4717','5b7f30'],15,24,28,44);add('oleaf',c*(.9+.35*fbm(5,5,4,285))[...,None],h,5,.75)
 c,h=scatter(5200,291,needle,'#3a2a08',['b98a1e','d6a52c','e3bb48','a3761a','c9962a'],2.4,3.8,20,40,1);add('lneedle',c*(.85+.5*fbm(4,4,5,292))[...,None],h,5,.95)
-# 30 aluminium tread plate
-u=(xx*16)%1-.5;v=(yy*16)%1-.5;al=((np.floor(xx*16)+np.floor(yy*16))%2)*2-1;a=(u+al*v)*.7071;b=(u-al*v)*.7071;ba=ss(1.,.75,np.sqrt((a/.40)**2+(b/.13)**2));g=fbm(8,8,5,302);add('tread',ramp(.52+.35*ba+.35*g,'6c7074','9ba0a4','cfd3d6'),ba*.6+g*.1,4,.36+.1*g)
+# 30 tilled soil: dark crumbs
+e,_,o,d=cells(1500,301,.02);n=fbm(5,5,6,303,.6);cl=ss(0,.016,e);c=ramp(.40+.55*n+.35*(o-.5)+.2*fbm(60,60,2,304),'2c1c12','4d3220','6b4a30','87644a')*(.45+.55*cl)[...,None];add('soil',c,cl*.5+o*.35+n*.5,7,.95)
 # 31 dirt road: packed gravel with small stones
 n=fbm(5,5,6,311,.6);e,_,o,_=cells(1700,312,.01);p=ss(.0,.012,e)*(o>.62);c=ramp(.45+.6*n+.35*fbm(70,70,2,313),'5a4c3b','7d6c55','9c8a70');c=c*(1-.55*p[...,None])+.55*p[...,None]*ramp(o,'8a8378','b5aea2');add('road',c,n*.5+p*.25,5,.95)
 os.makedirs(OUT,exist_ok=True)

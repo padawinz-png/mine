@@ -1,13 +1,23 @@
-// The lumberjack's hut: a small log cabin with a bed, a stone fireplace, an iron stove beside it, a table and a chest.
+// The farmhouse: a small log cabin with a bed, a stone fireplace, an iron stove beside it, a table and a chest.
 // The door is in the east end, towards the path. Everything that stands still is one mesh.
 import * as THREE from 'three';
 import { L, HUT } from './world.js';
 import { Geo, M4 } from './props.js';
 import { rng } from './noise.js';
-import { unpackParts } from './truck.js';
 import { makeMaterial } from './material.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const FLOOR = .12, EAVE = 2.36, RIDGE = 3.75, LOG = .128, STEP = .225, PORCH = 1.15;
+
+// models made by tools/hut: several parts in one file
+function unpackParts(data, list, dark = 1) {
+  const s = atob(data), D = new Uint8Array(s.length), G = {}; for (let i = 0; i < s.length; i++) D[i] = s.charCodeAt(i); const V = new DataView(D.buffer);
+  for (const [k, [at, n, ni]] of Object.entries(list)) {
+    const g = G[k] = new THREE.BufferGeometry(), a = { position: [3, new Float32Array(n * 3)], normal: [3, new Float32Array(n * 3)], auv: [2, new Float32Array(n * 2)], adat: [3, new Float32Array(n * 3)], color: [3, new Float32Array(n * 3)] };
+    for (let i = 0; i < n; i++) { const o = at + i * 20; for (let c = 0; c < 3; c++) { a.position[1][i * 3 + c] = V.getInt16(o + c * 2, true) / 4000; a.normal[1][i * 3 + c] = V.getInt8(o + 10 + c) / 127; a.color[1][i * 3 + c] = (D[o + 14 + c] / 255) ** 2; } a.auv[1][i * 2] = V.getInt16(o + 6, true) / 512; a.auv[1][i * 2 + 1] = V.getInt16(o + 8, true) / 512; a.adat[1].set([D[o + 13], D[o + 17] / 252 * dark, 1], i * 3); }
+    for (const [name, [w, d]] of Object.entries(a)) g.setAttribute(name, new THREE.BufferAttribute(d, w)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(D.buffer.slice(at + n * 20, at + n * 20 + ni * 2)), 1));
+  }
+  return G;
+}
 
 export function buildHut(mat, colliders) {
   const G = new Geo(), R = rng(61), rr = (a, b) => a + (b - a) * R(), X = HUT.x, Z = HUT.z, A = HUT.w / 2 - .15, B = HUT.d / 2 - .15;      // A, B: from the middle to the middle of the walls
@@ -82,6 +92,6 @@ float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); } float
 void main(){ float y=v.y, w=n(vec2(v.x*4.+v.z,y*3.-t*2.6))*.65+n(vec2(v.x*9.-v.z,y*6.-t*4.6))*.35; float x=abs(v.x-.5+(w-.5)*.35*y)*2.; float f=(1.-x)*1.5*(1.-y*.55)-y*1.15+(w-.42)*1.1; f*=smoothstep(0.,.10,y+.04)*smoothstep(1.,.8,x); f=clamp(f,0.,1.); if(f<.02) discard; vec3 c=mix(vec3(1.,.13,.01),vec3(1.,.62,.12),smoothstep(.15,.7,f)); c=mix(c,vec3(1.,.93,.6),smoothstep(.7,1.,f)); gl_FragColor=vec4(c*smoothstep(0.,.35,f)*1.1,1.);\n#include <colorspace_fragment>\n}` })); flame.renderOrder = 1001; room.add(flame);
   const hot = new THREE.MeshBasicMaterial({ color: 0xff6a1c }), glow = (geo, x, y, z) => { const m = new THREE.Mesh(geo, hot); m.position.set(X + x, y, Z + z); room.add(m); }; glow(new THREE.BoxGeometry(.36, .03, .52), fx, .245, 0); glow(new THREE.BoxGeometry(.006, .09, .15), FX + .42 + .323, .61, 1.205);
   const lamp = V3(X + fx + .55, .95, Z); lamp.fire = true; let puff = 0, snap = 1;
-  return { group: g, lamp, shine(tex) { metal.envMap = tex; }, inside: (x, z) => Math.abs(x - X) < A && Math.abs(z - Z) < B,
+  return { group: g, lamp, metal, shine(tex) { metal.envMap = tex; }, inside: (x, z) => Math.abs(x - X) < A && Math.abs(z - Z) < B,
     update(dt, P, smoke, play) { const d = Math.hypot(P.x - X, P.z - Z); room.visible = d < 30; u.t.value = (u.t.value + dt) % 600; if (d < 60 && (puff -= dt) < 0) { puff = .75; smoke({ x: X + FX + .25, y: RIDGE + 1.2, z: Z }); } if (d < 5 && (snap -= dt) < 0) { snap = .08 + Math.random() ** 2 * .9; play('fire'); } } };
 }

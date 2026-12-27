@@ -2,7 +2,7 @@
   "name": "mine",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node web/build.mjs" },
+  "scripts": { "build": "node web/build.mjs", "test": "node web/test/sim.test.mjs" },
   "dependencies": { "three": "0.185.1" },
   "devDependencies": { "esbuild": "^0.28.2" }
 }

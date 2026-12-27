@@ -1,6 +1,6 @@
-# Lumberjack
+# Pine Hollow
 
-A first-person 3D lumberjack game for Android. You start in front of a small open sawmill shed in a mountain forest. Every tree can be chopped piece by piece until it falls. A fallen trunk shows cutting lines one log length apart; cut near a line to get a log, and carry it on your shoulder to the log deck or the rack beside it. Anything can be sold in the selling bay by the road: put it there, ring the bell, and a lumber truck with a crane comes to pick it up. The money pays for a sharper axe and a chainsaw at the workbench, and for the sawmill, which is bought one machine at a time at the computer in the workshop: debarker, head saw, gang saw, trim saw, planer and board stacker. Every machine makes something new to sell. The computer also has special orders that pay more. The lumberjack lives in a small log hut across the yard, with a bed, a fireplace and an iron stove. There are four kinds of trees: pine, birch, oak and larch.
+A 3D farm game for Android, inspired by the classic farm games of the late nineties. You take over an old farm next to a small village. Clear the field, till it, sow and water, sell the harvest in the shipping box and buy better seeds, animals and tools. A year has four seasons of thirty days, each with its own crops and weather. Work costs stamina, and food and sleep bring it back. Six shopkeepers and neighbours and the mayor live by their own daily schedule, have birthdays and like different gifts. All names, art and texts are our own. The game that was here before, Lumberjack 4.3, is in the history at commit `bacfdf4`.
 
 **Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
@@ -10,44 +10,39 @@ A first-person 3D lumberjack game for Android. You start in front of a small ope
 
 | | Phone | Keyboard (browser testing) |
 |---|---|---|
-| Move | drag on the left side | WASD |
-| Look | drag on the right side | drag with the mouse |
-| Chop | hold CHOP (drag on it to aim) | E |
-| Pick up, put down, load, start, sell, buy | button that appears when you are close | R (second button: T) |
-| Switch between axe and chainsaw | AXE / SAW | Q |
-| Jump / headlamp | JUMP / LAMP | Space / F |
+| Walk | drag on the left side | WASD |
+| Turn the camera / zoom | drag on the right side / pinch | drag with the mouse / wheel |
+| Use what you hold (hold it for a better tool to reach further) | big button | E or Space |
+| Talk, shop, pet, sell, sleep and so on | button that appears when you are close | R (second button: T) |
+| Choose a tool, seeds or goods | bar at the bottom | 1 to 0 |
+| From above / first person | VIEW | V |
+| Goals, bag, tools, animals, people | Book | B |
 
 ## Layout
 
-- `web/src/world.js` the shape of the valley and where the shed and path are
-- `web/src/trees.js` the forest: chopping (voxel distance field, surface nets), falling and splitting
-- `web/src/goods.js` what can be sold, prices, machine prices, and special orders
-- `web/src/yard.js` carried goods, storage rack, pallets and the selling bay
-- `web/src/truck.js` the lumber truck and its crane
-- `web/src/office.js` the computer in the workshop
-- `web/src/hands.js` the gloved hands (models made by `tools/glove`)
-- `web/src/saw.js` the chainsaw
-- `web/src/mill.js` the sawmill machines, their animations and the log's way through them
-- `web/src/props.js` sawmill shed, workbench, grass, far mountains, sky
-- `web/src/hut.js` the log hut and its fire; the furniture inside comes from `tools/hut/furniture.py` (writes `web/assets/hut.bin` and `hut.json`)
-- `web/src/material.js` the shared textured material
-- `web/src/main.js` player, chopping, lighting, saving
-- `web/src/debug.js` debug menu and update screen
-- `android/` the Android app: full screen WebView host and the updater
+- `web/src/data.js` every crop, item, tool, price, shop, person and goal
+- `web/src/sim.js` the rules, without any graphics; `npm test` plays them for hundreds of days
+- `web/src/main.js` the farmer, tools, fishing, camera, clock, lighting, saving
+- `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card
+- `web/src/world.js` where everything is and the shape of the ground
+- `web/src/land.js` ground, water, forest, grass, rain and snow
+- `web/src/buildings.js` barn, coop, fences, village; `web/src/hut.js` the farmhouse (its furniture comes from `tools/hut/furniture.py`)
+- `web/src/field.js` soil, plants and debris in the field
+- `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
+- `web/src/herd.js` how animals move; `web/src/folk.js` how villagers move
+- `web/src/npc.js` Tilda with her flower cart; her model comes from `tools/npc/make.py`
+- `web/src/hands.js` the gloved hands in first person (made by `tools/glove`)
+- `web/src/material.js` the shared textured material, with seasons and snow; textures come from `tools/textures.py`
 - `web/src/foliage.js` the shapes of the trees; `tools/foliage.py` paints their branches
-- `tools/truck` the lumber truck: `models.py` has five designs, `game.py` cuts number 3 into the moving parts used by `web/src/truck.js`
-- `tools/mill` the sawmill machines: `machines.py` makes every machine and its moving parts, once in full and once simpler for a distance and for shadows
-- `web/src/pellets.js` the wood pellet line in the second shed; its machines come from `tools/pellet/machines.py` (writes `web/assets/pellet.bin` and `pellet.json`)
-- `web/src/atv.js` the ATV and its log wagon: driving, towing, bumping into things and the load; the models come from `tools/atv/models.py` (writes `web/assets/atv.bin` and `atv.json`)
-- `web/src/npc.js` the woman at the sawmill: standing, waving, looking at the player, walking and running (all worked out in code, no recorded animations); she stays at `HOME` unless the debug menu tells her to move. Her model, skeleton and textures come from `tools/npc/make.py` (writes `web/assets/npc.bin`, `npc.json` and the `npc-*.jpg` files)
-- `web/src/wolf.js` the shadow wolf that follows the player at night, with its smoke and glowing eyes; it never attacks. Its model and skeleton come from `tools/wolf/make.py` (writes `web/assets/wolf.bin` and `wolf.json`)
-- `web/src/bags.js` the shapes of the pellet bags and of the sacks of bark and sawdust
-- `tools/` texture and axe model generators, release script
+- `web/src/debug.js` debug menu and update screen
+- `tools/truck/kit.py` and `tools/mill/machines.py` helpers that the furniture script uses
+- `android/` the Android app: full screen WebView host and the updater
 
 ## Build
 
 ```
 npm install
+npm test                              # checks the rules
 npm run build                         # bundles the game into the Android app
 gradle -p android assembleRelease     # needs ANDROID_HOME and JDK 17 or newer
 ```

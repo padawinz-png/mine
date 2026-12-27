@@ -1,5 +1,5 @@
-// The woman who works at the sawmill. The model, its skeleton and its pictures come from tools/npc.
-// She can walk, run, turn, wave, look at the player and blink. In the game she stays at SPOT_HER; the debug menu can send her about.
+// Tilda, who sells flowers in the village. The model, its skeleton and its pictures come from tools/npc.
+// She can walk, run, turn, wave, look at the player and blink. She stays at HOME unless she is told to go somewhere.
 // Her own space: y up, she faces +z, her right side is -x. Every bone has no rotation when she stands as she was modelled.
 import * as THREE from 'three';
 import { groundH, EDGE } from './world.js';
@@ -7,7 +7,7 @@ import { shared, arrayTexture } from './material.js';
 import { ss } from './noise.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI, cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, norm = a => Math.atan2(Math.sin(a), Math.cos(a)), near = (v, to, step) => v + cl(to - v, -step, step);
 const X = V3(1, 0, 0), Y = V3(0, 1, 0), Z = V3(0, 0, 1), rot = (ax, a) => new THREE.Quaternion().setFromAxisAngle(ax, a), euler = (x, y, z, o = 'YXZ') => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, o));
-export const HOME = { x: 2.6, z: 1.9, h: Math.atan2(-2.0, 3.3) }, WALK = 1.25, RUN = 3.3;
+export const HOME = { x: 30.75, z: 9.1, h: .15 }, WALK = 1.25, RUN = 3.3;
 const OUT = 44 * PI / 180, BEND = 10 * PI / 180, SHUT = [.3164, .7070];      // how the arms were modelled; the strip of the face that has a picture with closed eyes
 
 function material() {
@@ -45,7 +45,7 @@ export class Npc {
     };
     this.near = geo(info.near); this.far = geo(info.far); this.mat = material(); this.at = {}; const list = [], B = this.B = {};
     for (const [name, up, x, y, z] of info.bones) { const b = B[name] = new THREE.Bone(), p = this.at[name] = V3(x, y, z); b.position.copy(p); if (up >= 0) { b.position.sub(this.at[info.bones[up][0]]); list[up].add(b); } list.push(b); }
-    const m = this.mesh = new THREE.SkinnedMesh(this.near, this.mat); m.castShadow = m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.3); this.group.add(B.hips, m); this.group.updateMatrixWorld(true); m.bind(new THREE.Skeleton(list));
+    const m = this.mesh = new THREE.SkinnedMesh(this.near, this.mat); m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(V3(0, .9, 0), 1.3); this.group.add(B.hips, m); this.group.updateMatrixWorld(true); m.bind(new THREE.Skeleton(list));
     // legs: lengths, and how each bone points in the model
     const A = this.at; this.legs = ['R', 'L'].map((n, i) => { const h = A['leg' + n], k = A['shin' + n], a = A['foot' + n], u = k.clone().sub(h), l = a.clone().sub(k); return { n, s: i * 2 - 1, l1: u.length(), l2: l.length(), q1: basis(u.normalize(), X).invert(), q2: basis(l.normalize(), X).invert(), a }; });
     this.arms = ['R', 'L'].map((n, i) => { const s = i * 2 - 1, up = rot(Z, s * OUT), fo = up.clone().multiply(rot(X, -BEND)); return { n, s, up: up.clone().invert(), fo: fo.clone().invert(), curl: Z.clone().applyQuaternion(fo) }; });
