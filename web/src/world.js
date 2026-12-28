@@ -1,44 +1,36 @@
-// The ground: a gentle forest valley with a flat clearing for the sawmill shed.
+// The shape of the valley and where everything is. x goes east, z goes south; one unit is a metre.
 import { fbm, ss } from './noise.js';
-export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, LEATHER: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19, GMESH: 20, GRUBBER: 21, GLEATHER: 22, GORANGE: 23, OBARK: 24, LBARK: 25, OWOOD: 26, LWOOD: 27, OLEAF: 28, LNEEDLE: 29, TREAD: 30, ROAD: 31 };
-export const SHED = { x: 0, z: -7.7, w: 24, d: 7.4 };          // centre and size of the shed floor
-export const EDGE = 100;                                        // how far the player can walk
-export const pathX = z => 1.6 * Math.sin((z + 4) * .13);
-// the road that passes the yard: straight beside the selling bay, bending away into the forest on both sides
-export const ROAD = { z: 12.6, half: 2.5 };
-export const roadZ = x => ROAD.z + 17 * ss(26, 100, Math.abs(x)) + .9 * Math.sin(x * .05) * ss(24, 40, Math.abs(x));
-export const roadAt = (x, z) => Math.abs(z - roadZ(x));            // how far a place is from the middle of the road
-const roadH = x => ss(22, 50, Math.abs(x)) * 1.5 * fbm(x / 34, 3.3, .4, 2) + ss(70, 200, Math.abs(x)) * 6;
-export function groundOld(x, z) {       // the ground before the second shed was built
-  const h = groundRaw(x, z), d = roadAt(x, z); return d < 8 ? h + (roadH(x) - h) * ss(8, 3.2, d) : h;
-}
+export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, LEATHER: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19, GMESH: 20, GRUBBER: 21, GLEATHER: 22, GORANGE: 23, OBARK: 24, LBARK: 25, OWOOD: 26, LWOOD: 27, OLEAF: 28, LNEEDLE: 29, SOIL: 30, ROAD: 31 };
+export const EDGE = 92;
+export const FIELD = { x: -40, z: -8, w: 22, h: 14 };                                    // its north-west corner, and tiles of one metre
+export const HUT = { x: -10.6, z: -16, w: 7.8, d: 5.8, floor: .25, wing: .9, deep: 1.25, door: -.1, fence: 5.9 };      // the farmhouse. Its kitchen reaches `deep` further south, from x = `wing` on. wing, door and fence count from its middle
+export const BARN = { x: -33, z: -27, w: 12, d: 8 }, COOP = { x: -20, z: -24, w: 6.4, d: 5 };      // both have their door in the middle of the south wall
+export const PASTURE = { x0: -40, x1: -25.5, z0: -22.4, z1: -10.6 }, RUN = { x0: -23.6, x1: -16.4, z0: -21, z1: -14.5 };      // where the animals walk about
+export const POND = { x: -13, z: 5.5, r: 2.7 }, LAKE = { x: -2, z: 31, rx: 15, rz: 9.5 };
+export const BOX = { x: -15.4, z: -7.6 }, BED = { x: HUT.x - 2.6, z: HUT.z - 1.3 }, WAKE = { x: HUT.x - 2.45, z: HUT.z - .1 }, STOVE = { x: HUT.x + 1.68, z: HUT.z - 2.3 }, RADIO = { x: HUT.x - .9, z: HUT.z + 2.2 };
+export const PLAZA = { x: 36, z: 2, r: 9.5 };
+export const HOUSES = { wood: { x: 11, z: -12, wall: 0xe3cfa2, roof: 0x9a7a52 }, store: { x: 25, z: -11, wall: 0xf0e4c8, roof: 0xb0563e }, cafe: { x: 36, z: -14, wall: 0xf2d9c4, roof: 0x5f7f8f }, smith: { x: 47, z: -11, wall: 0xc9c4ba, roof: 0x5a5560 }, ranch: { x: 58, z: -6, wall: 0xb8503c, roof: 0x8a8078 } };
+const rect = (x, z, a, b, c, d, m = 0) => x > a - m && x < b + m && z > c - m && z < d + m, out = (x, z, a, b, c, d) => Math.hypot(Math.max(0, a - x, x - b), Math.max(0, c - z, z - d));
+export const roadZ = x => 1.2 * Math.sin(x * .09) + .5;
+export const onRoad = (x, z, m = 0) => x > -14 && x < 70 && Math.abs(z - roadZ(x)) < 1.7 + m;
+export const inField = (x, z, m = 0) => rect(x, z, FIELD.x, FIELD.x + FIELD.w, FIELD.z, FIELD.z + FIELD.h, m), inHut = (x, z, m = 0) => rect(x, z, HUT.x - HUT.w / 2, HUT.x + HUT.w / 2, HUT.z - HUT.d / 2, HUT.z + HUT.d / 2, m) || rect(x, z, HUT.x + HUT.wing, HUT.x + HUT.w / 2, HUT.z, HUT.z + HUT.d / 2 + HUT.deep, m),
+  onStep = (x, z) => Math.abs(x - HUT.x - HUT.door) < 1.03 && z > HUT.z && z < HUT.z + HUT.d / 2 + 1.33;
+export const inBarn = (x, z, m = 0) => rect(x, z, BARN.x - BARN.w / 2, BARN.x + BARN.w / 2, BARN.z - BARN.d / 2, BARN.z + BARN.d / 2, m), inCoop = (x, z, m = 0) => rect(x, z, COOP.x - COOP.w / 2, COOP.x + COOP.w / 2, COOP.z - COOP.d / 2, COOP.z + COOP.d / 2, m);
+export const lakeAt = (x, z) => Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) + .10 * fbm(x / 7, 2, z / 7, 2), pondAt = (x, z) => Math.hypot(x - POND.x, z - POND.z) / POND.r + .12 * fbm(x / 2, 8, z / 2, 1);
+export const shore = (x, z) => Math.min((lakeAt(x, z) - 1) * 9, (pondAt(x, z) - 1) * 2.7);      // roughly how far from the water, below 0 in it
+// how far from the parts people have made level
+const apart = (x, z) => Math.min(out(x, z, -43, -5, -32, 9), out(x, z, 4, 64, -17, 13), out(x, z, -8, 6, -5, 6));
 export function groundH(x, z) {
-  const h = groundOld(x, z), d = Math.hypot(Math.max(0, -19 - x, x - 16), Math.max(0, -23.6 - z, z + 6)); return d < 7 ? h * ss(0, 7, d) : h;      // level around the second shed
+  const d = apart(x, z), r = Math.hypot(x, z), h = ss(0, 16, d) * (1.5 * fbm(x / 24, 3.3, z / 24, 3) + .5 + .25 * fbm(x / 6, 7.1, z / 6, 2)) + ss(62, 190, r) * (11 + 13 * fbm(x / 70, 8, z / 70, 3)), a = (lakeAt(x, z) - 1) * 9, b = (pondAt(x, z) - 1) * 2.7;
+  let y = h; if (a < 9) y = a < 0 ? Math.max(-1.6, -.30 + a * .5) : -.30 + (h + .30) * ss(0, 9, a); if (b < 1.4) y = Math.min(y, b < 0 ? Math.max(-.7, -.22 + b * .6) : -.22 + (h + .22) * ss(0, 1.4, b)); return y;
 }
-export function groundRaw(x, z) {
-  const r = Math.hypot(x, z), flat = ss(20, 34, Math.hypot(x, z + 4));
-  return flat * (2.3 * fbm(x / 26, 3.3, z / 26, 3) + .35 * fbm(x / 6, 7.1, z / 6, 2)) + ss(70, 200, r) * (9 + 13 * fbm(x / 70, 8, z / 70, 3));
-}
-// the second shed behind the first one, for the pellet line, with a yard between the two and a way round both ends
-export const PLANT = { x: 0, z: -19.4, w: 24, d: 7.4, line: -20.3 };
-export const inPlant = (x, z, m = 0) => Math.abs(x - PLANT.x) < PLANT.w / 2 + m && Math.abs(z - PLANT.z) < PLANT.d / 2 + m;
-export const plantLane = (x, z, m = 0) => rect(x, z, -19, 15.5, -15.7, -11.4, m) || rect(x, z, -19, -12, -12, -7, m) || rect(x, z, 12, 15.5, -12, -4, m);
-export const inShed = (x, z, m = 0) => Math.abs(x - SHED.x) < SHED.w / 2 + m && Math.abs(z - SHED.z) < SHED.d / 2 + m;
-export const SPOT = { lever: { x: 1.6, z: -3.45 }, deck: { x: -14.2, z: -2.3 }, rack: { x: -18.8, z: -2.7 }, pc: { x: 10.75, z: -8.3 }, call: { x: 10.6, z: 5.6 }, bark: { x: -10.6, z: -5.28 }, dust: { x: 5.9, z: -10.6 }, feed: { x: -9.95, z: -20.3 }, tip: { x: -2.45, z: -19.0 }, pellets: { x: 2.9, z: -18.3 } };
-// the selling bay: a bunk for round logs, a place for one pallet, and where the truck stops
-export const BAY = { bunk: { x: 7.9, z: 7.5 }, pal: { x: 13.0, z: 7.3 }, truck: 10.2 };
-const rect = (x, z, a, b, c, d, m) => x > a - m && x < b + m && z > c - m && z < d + m;
-const plantYard = (x, z, m) => rect(x, z, -20.4, -11, -8, -1.2, m) || rect(x, z, 4.6, 12, -4.5, 2.3, m);
-export { plantYard };                                           // the yard as it was when the forest was planted; every saved game depends on it
-// the hut where the lumberjack lives: middle, outside size, and where along its east end the door is
-export const HUT = { x: -7.6, z: 6.3, w: 5.6, d: 4.7, door: 6.95 };
-export const inHut = (x, z, m = 0) => rect(x, z, HUT.x - HUT.w / 2, HUT.x + HUT.w / 2 + 1.2, HUT.z - HUT.d / 2, HUT.z + HUT.d / 2, m);
-export const hutPath = (x, z) => x > HUT.x && x < 1 && Math.abs(z - HUT.door) < .65 + .4 * fbm(x, 4, z, 1);
-export const inBay = (x, z, m = 0) => rect(x, z, 4.9, 15.6, -4.5, 10.3, m);
-export const inYard = (x, z, m = 0) => plantYard(x, z, m) || inBay(x, z, m);      // log deck and rack, and the yard down to the road
-export const onRoad = (x, z, m = 0) => roadAt(x, z) < ROAD.half + m;
-export const onPath = (x, z) => z > SHED.z && z < 34 && Math.abs(x - pathX(z)) < 1.5 + .5 * fbm(x, 2, z, 1);
+export const WATER = { lake: -.42, pond: -.30 };
+// where nothing may grow in the way: the farm, the village, the road, the water, and the strip south of them that the camera looks across
+export const open = (x, z, m = 0) => out(x, z, -45, -3, -33, 14) <= m || out(x, z, 2, 66, -19, 15) <= m || onRoad(x, z, 4 + m) || shore(x, z) < 2.4 + m || rect(x, z, -14, 10, 5, 24, m);
+const yard = (x, z, n) => rect(x, z, -17.4, -6.4, -9.6, -1.2, n) || rect(x, z, HUT.x + HUT.door - .75, HUT.x + HUT.door + .75, -13.2, -9, n * .4);
+const front = (x, z, n) => Object.values(HOUSES).some(h => rect(x, z, h.x - 3.6, h.x + 3.6, h.z - 2.6, h.z + 4.6, n) || Math.abs(x - h.x - (h.x < 20 ? 0 : (PLAZA.x - h.x) * .4 * ss(h.z + 4, 0, z))) < 1.1 + n && z > h.z && z < 1);
 export function groundLayer(x, z) {
-  if (inShed(x, z, .7) || inPlant(x, z, .7) || plantLane(x, z, .4 * fbm(x, 6, z, 1)) || inYard(x, z, .6 + .5 * fbm(x, 6, z, 1)) || onPath(x, z) || inHut(x, z, .35) || hutPath(x, z) || onRoad(x, z, .5 + .5 * fbm(x, 9, z, 1))) return L.GRAVEL;
-  const n = fbm(x / 9, 4, z / 9, 3); return Math.hypot(x, z + 2) < 21 + n * 9 || n > .24 || Math.hypot(x, z) > 118 ? L.GRASS : L.FOREST;
+  const n = .7 * fbm(x / 1.7, 6, z / 1.7, 1); if (inField(x, z)) return L.FOREST; if (shore(x, z) < .5 + n * .5) return L.GRAVEL; if (inBarn(x, z, .5) || inCoop(x, z, .5)) return L.ROAD;
+  if (onRoad(x, z, n) || yard(x, z, n) || front(x, z, n) || Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + n || inHut(x, z, .3)) return Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + n ? L.GRAVEL : L.ROAD;
+  return open(x, z, 3 + 5 * n) || fbm(x / 9, 4, z / 9, 3) > .1 ? L.GRASS : L.FOREST;
 }
