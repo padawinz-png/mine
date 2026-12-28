@@ -1,5 +1,5 @@
 // One physically based material for everything: 32 texture layers in a texture array.
-// With gloss, layers from 32 up are plain surfaces without a texture: 32 paint, 33 glass, 34 chrome, 35 rubber, 36 lamp, 37 plastic.
+// With gloss, layers from 32 up are plain surfaces without a texture: 32 paint, 33 glass, 34 chrome, 35 rubber, 36 lamp, 37 plastic, 38 worked metal.
 // With leafy, layers from 40 up are painted branches with transparency (tools/foliage.py), which sway in the wind.
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
@@ -31,10 +31,10 @@ vec3 pave(vec2 p,out vec3 n){ float r=length(p),w=.44,k=floor(r/w),c=max(5.,floo
  vec2 hf=vec2((k+.5)*w*3.14159/c,w*.5),f=vec2((fract(u)-.5)*2.*hf.x,(fract(r/w)-.5)*w),q=abs(f)-hf+.095+.03*hs(vec2(id,k)); float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.07,px=max(length(dFdx(p)),length(dFdy(p))); float m=smoothstep(px*.7+.008,-px*.7-.008,d),h=smoothstep(.0,-.07,d);
  vec2 e=r>.01?p/r:vec2(1.,0.),s=(q.x>q.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y)))*(1.-h)*m*.55+(vec2(hs(vec2(id,k+7.)),hs(vec2(id,k+9.)))-.5)*.16*m; n=vec3(e*s.y+vec2(-e.y,e.x)*s.x,0.);
  float t=hs(vec2(id*1.7,k)); vec3 st=mix(mix(vec3(.40,.37,.34),vec3(.62,.55,.46),t),vec3(.50,.33,.25),step(.86,hs(vec2(id,k*3.)))*.6); st=mix(st,vec3(.36,.37,.40)*(.85+.4*t),big); vec4 z=texture2D(tNoi,p*.55); st*=.80+.42*z.r+.10*(z.a-.5); vec3 gap=mix(vec3(.17,.14,.10),vec3(.17,.25,.07),smoothstep(.5,.72,texture2D(tNoi,p*.13).g)); return mix(gap,st*(.82+.18*h),m); }`;
-export function makeMaterial(opt = {}, { wind = false, gloss = false, leafy = false, ground = null, body = false, own = false } = {}) {
+export function makeMaterial(opt = {}, { wind = false, gloss = false, leafy = false, ground = null, body = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opt });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared); if (!own) takeSun(s, !ground, body); if (ground) s.fragmentShader = s.fragmentShader.replace('#include <common>', () => '#include <common>\n' + MEADOW);
+    Object.assign(s.uniforms, shared); takeSun(s, !ground, body); if (ground) s.fragmentShader = s.fragmentShader.replace('#include <common>', () => '#include <common>\n' + MEADOW);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec2 auv; attribute vec3 adat; varying vec2 vAuv; varying vec3 vDat; uniform float uWind;`).replace('#include <begin_vertex>', `#include <begin_vertex>
 vAuv=auv; vDat=adat;` + (leafy ? `
@@ -103,12 +103,12 @@ void leafLight(const in IncidentLight l,const in vec3 p,const in vec3 n,const in
 #define RE_Direct leafLight`],      // leaves do not shine
       ['#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n if(fol){ material.specularColor*=.2; material.specularF90=.08; }'], ['((lay==13.||', '((fol||lay==13.||']].reduce(swap, s.fragmentShader);
     if (gloss) for (const [a, b] of [
-      [' diffuseColor.rgb*=tA*vDat.z;', ' if(lay>31.5){ tN=vec3(.5,.5,lay==32.?.30:lay==33.?.06:lay==34.?.10:lay==35.?.85:lay==36.?.12:.55); tA=lay==33.?vec3(3.6,4.2,4.8):vec3(1.); }\n diffuseColor.rgb*=tA*vDat.z;'],
-      ['float roughnessFactor=', 'float roughnessFactor=lay>31.5?tN.b:'], ['float metalnessFactor=', 'float metalnessFactor=lay==34.?1.:lay==33.?.55:'],
+      [' diffuseColor.rgb*=tA*vDat.z;', ' if(lay>31.5){ tN=vec3(.5,.5,lay==32.?.30:lay==33.?.06:lay==34.?.10:lay==35.?.85:lay==36.?.12:lay==38.?.36:.55); tA=lay==33.?vec3(3.6,4.2,4.8):lay==38.?vec3(mix(1.,dot(texture(tAlb,vec3(vAuv*1.3,10.)).rgb,vec3(1.))/max(.06,dot(textureLod(tAlb,vec3(.5,.5,10.),9.).rgb,vec3(1.))),.50)):vec3(1.); }\n diffuseColor.rgb*=tA*vDat.z;'],
+      ['float roughnessFactor=', 'float roughnessFactor=lay>31.5?tN.b:'], ['float metalnessFactor=', 'float metalnessFactor=lay==34.?1.:lay==38.?.28:lay==33.?.55:'],
       ['#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if(lay==36.) totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.30),vec3(3.4,2.3,1.1),uDark);'],
       ['+=uDay*diffuseColor.rgb*', '+=(lay==34.?.12:1.)*uDay*diffuseColor.rgb*']]) s.fragmentShader = swap(s.fragmentShader, [a, b]);
   };
-  m.customProgramCacheKey = () => 'mine' + wind + gloss + leafy + !!ground + body + own; return m;
+  m.customProgramCacheKey = () => 'mine' + wind + gloss + leafy + !!ground + body; return m;
 }
 // draws the shadows of painted branches in the shape of their leaves
 export function leafDepth() {

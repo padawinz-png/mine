@@ -1,8 +1,8 @@
 // Builds models out of simple coloured or textured pieces, all in one geometry for the shared material.
-// Every piece has a colour and a surface: a texture layer from world.js, or a plain one (32 paint, 34 chrome, 36 lamp, 37 matt).
+// Every piece has a colour and a surface: a texture layer from world.js, or a plain one (32 paint, 34 chrome, 36 lamp, 37 matt, 38 worked metal).
 import * as THREE from 'three';
 import { rng } from './noise.js';
-export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), MATT = 37, PAINT = 32, CHROME = 34, GLOW = 36;
+export const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), MATT = 37, PAINT = 32, CHROME = 34, GLOW = 36, FORGED = 38;
 const UP = V3(0, 1, 0), C = new Map(), col = c => { if (c.isColor) return c; if (!C.has(c)) C.set(c, new THREE.Color(c)); return C.get(c); };
 export const M4 = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V3(sx, sy, sz));
 // a round shape from a list of [radius, height]
