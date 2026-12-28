@@ -99,3 +99,17 @@ export function leafDepth() {
   m.onBeforeCompile = s => { s.uniforms.tFol = shared.tFol; s.vertexShader = [['#include <common>', '#include <common>\nattribute vec2 auv; attribute vec3 adat; varying vec2 vAuv; varying float vLay;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvAuv=auv; vLay=adat.x;']].reduce(swap, s.vertexShader); s.fragmentShader = [['#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tFol; varying vec2 vAuv; varying float vLay;'], ['void main() {', 'void main() {\n if(vLay>39.5&&texture(tFol,vec3(vAuv,vLay-40.)).a<.4) discard;']].reduce(swap, s.fragmentShader); };
   return m;
 }
+// far mountains: woods at the foot, then rock, and snow where it can lie
+export function mountainMaterial() {
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tAlb: shared.tAlb, uSeason: shared.uSeason, uSnow: shared.uSnow, uDay: shared.uDay });
+    s.vertexShader = [['#include <common>', '#include <common>\nvarying vec3 vW,vN;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW=position; vN=normal;']].reduce(swap, s.vertexShader);
+    s.fragmentShader = [['#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tAlb; uniform float uSeason,uSnow,uDay; varying vec3 vW,vN;'], ['#include <map_fragment>', `
+ vec3 n=normalize(vN),w=abs(n); w=w*w; w/=w.x+w.y+w.z; vec3 q=vW*.028; q.y*=1.25;
+ vec3 r=texture(tAlb,vec3(q.zy,0.)).rgb*w.x+texture(tAlb,vec3(q.xz,0.)).rgb*w.y+texture(tAlb,vec3(q.xy,0.)).rgb*w.z, r2=texture(tAlb,vec3(q.zy*.27,0.)).rgb*w.x+texture(tAlb,vec3(q.xz*.27,0.)).rgb*w.y+texture(tAlb,vec3(q.xy*.27,0.)).rgb*w.z;
+ float g=dot(r,vec3(.33)),b=dot(r2,vec3(.33)),e=(g-.45)*.9+(b-.45)*1.3; vec3 c=mix(r,r2,.5)*vec3(1.02,1.,1.03)*(.62+.62*smoothstep(-.22,.28,e));
+ float t=texture(tAlb,vec3(vW.xz*.11,13.)).g+.6*texture(tAlb,vec3(vW.zy*.09,13.)).g; vec3 f=mix(vec3(.045,.085,.045),vec3(.14,.22,.10),smoothstep(.10,.55,t)); if(uSeason==2.) f=mix(f,vec3(.30,.20,.07),.45*step(.33,t)); f=mix(f,vec3(.62,.67,.74),uSnow*.55*smoothstep(.2,.5,t));
+ float wood=smoothstep(9.,-9.,vW.y-58.-e*60.)*smoothstep(.25,.5,n.y); c=mix(c,f,wood);
+ float snow=smoothstep(-.10,.10,(n.y-.62)*.9+(vW.y-mix(70.,24.,uSnow))*.012+e*.55); c=mix(c,vec3(.80,.85,.92)*(.94+.12*g),snow); diffuseColor.rgb=c;`], ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*.10;']].reduce(swap, s.fragmentShader); };
+  return m;
+}
