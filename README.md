@@ -1,6 +1,6 @@
 # Pine Hollow
 
-A 3D farm game for Android, inspired by the classic farm games of the late nineties. You take over an old farm next to a small village. Clear the field, till it, sow and water, sell the harvest in the shipping box and buy better seeds, animals and tools. A year has four seasons of thirty days, each with its own crops and weather. Work costs stamina, and food and sleep bring it back. Six shopkeepers and neighbours and the mayor live by their own daily schedule, have birthdays and like different gifts. All names, art and texts are our own. The game that was here before, Lumberjack 4.3, is in the history at commit `bacfdf4`.
+A 3D farm game for Android, inspired by the classic farm games of the late nineties. You take over an old farm next to a small village. Clear the field, till it, sow and water, sell the harvest in the shipping box and buy better seeds, animals and tools. A year has four seasons of thirty days, each with its own crops and weather. Work costs stamina, and food and sleep bring it back. Fifteen villagers live by their own daily schedule, have birthdays, like different gifts and ask for favours, and five of them can be married. A story in five chapters leads through the whole valley: ruins in the west wood, a windmill across the river, a mine with 25 floors, a lighthouse on the big lake. There are also four festivals, a notice board with requests, a horse, a greenhouse and fruit trees. All names, art and texts are our own. The game that was here before, Lumberjack 4.3, is in the history at commit `bacfdf4`.
 
 **Play:** download the APK from the [updates branch](https://github.com/padawinz-png/mine/raw/updates/Mine-latest.apk) and open it on your phone (Android 8 or newer).
 
@@ -16,21 +16,24 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 | Talk, shop, pet, sell, sleep and so on | button that appears when you are close | R (second button: T) |
 | Choose a tool, seeds or goods | bar at the bottom | 1 to 0 |
 | From above / first person | VIEW | V |
-| Goals, bag, tools, animals, people | Book | B |
+| Quests, map, goals, bag, tools, animals, people | Book | B |
+| Call the horse, get on and off | button beside VIEW, once you own one | the same button |
 
 ## Layout
 
 - `web/src/data.js` every crop, item, tool, price, shop, person and goal
 - `web/src/sim.js` the rules, without any graphics; `npm test` plays them for hundreds of days
+- `web/src/tale.js` the story, favours and festivals, as text and numbers; `web/src/quest.js` their rules, and what bites and what lies in the mine
 - `web/src/main.js` the farmer, tools, fishing, camera, clock, lighting, saving
 - `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card
 - `web/src/world.js` where everything is and the shape of the ground
 - `web/src/land.js` ground, water, forest, grass, rain and snow
 - `web/src/light.js` colours of the picture, cloud shadows, moving shadows, glow; `web/src/meadow.js` grass, wild flowers, butterflies, fireflies; `web/src/decor.js` bushes, ferns, stones, water lilies
 - `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it; `web/src/thatch.js` its roof; `web/src/carpentry.js` the walls, windows and roofs they share; `web/src/blob.js` soft bodies with fur, for the animals and people
+- `web/src/places.js` bridge, windmill, ruins, lighthouse, jetty, hot spring, greenhouse, stable, the green and its festivals; `web/src/mine.js` the floors of the mine
 - `web/src/field.js` soil, plants and debris in the field
 - `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
-- `web/src/herd.js` how animals move; `web/src/folk.js` how villagers move
+- `web/src/herd.js` how animals and the horse move; `web/src/folk.js` how villagers move
 - `web/src/npc.js` Tilda with her flower cart; her model comes from `tools/npc/make.py`
 - `web/src/hands.js` the gloved hands in first person (made by `tools/glove`)
 - `web/src/material.js` the shared textured material, with seasons and snow; textures come from `tools/textures.py`

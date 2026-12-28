@@ -1,0 +1,49 @@
+// The mine: one floor at a time, built from the day and the depth. It lies far outside the valley, and the valley is not drawn while the farmer is down here.
+import * as THREE from 'three';
+import { Kit, V3, M4, PAINT, GLOW } from './kit.js';
+import { L } from './world.js';
+import { rng } from './noise.js';
+import { HARD, BOTTOM, STONE, vein } from './quest.js';
+import { lantern } from './places.js';
+const PI = Math.PI, W = 17, H = 12, C = 1.35, X0 = 1000, Z0 = 1000, WHITE = 0xffffff, BEAM = { lay: L.TIMBER, scale: 1.4, vary: .1 };
+const LOOK = f => f < 9 ? { wall: 0x9a8068, floor: 0x8a7460, top: 0x5a4838 } : f < 17 ? { wall: 0x7a8290, floor: 0x687078, top: 0x3c4450 } : { wall: 0x7a6a8c, floor: 0x5f5470, top: 0x352c48 };
+const ORE = { copper: 0xe8843e, iron: 0xa8583e, silver: 0xeef4fa, gold: 0xf8c030, quartz: 0xf2faff, amethyst: 0xa860e8, emerald: 0x34c070, ruby: 0xe83048, diamond: 0xc8f0ff, starstone: 0xa890ff };
+const rockGeo = {};
+function rock(kind) {
+  if (rockGeo[kind]) return rockGeo[kind]; const K = new Kit(kind.length * 3 + 1), R = K.R, c = ORE[kind]; for (const [x, y, z, s] of [[0, .32, 0, .50], [.30, .18, .20, .27], [-.32, .16, .14, .25], [.10, .15, -.32, .24]]) K.add(new THREE.IcosahedronGeometry(1, 0), M4(x, y, z, x * 7 + 1, kind.length, 0, s, s * .84, s * .92), 0xa8a096, { lay: L.ROCK, scale: .9, gain: 1.5, flat: true });
+  if (c) for (let i = 0; i < 13; i++) { const a = i * 2.4, y = -.1 + i / 13 * .95, q = Math.sqrt(Math.max(.04, 1 - y * y)), gem = !['copper', 'iron', 'silver', 'gold'].includes(kind), p = V3(Math.cos(a) * .47 * q, .32 + y * .42, Math.sin(a) * .44 * q); if (gem) K.add(new THREE.ConeGeometry(.055 + R() * .03, .22 + R() * .14, 5), M4(p.x, p.y, p.z, Math.sin(a) * q * 1.3, 0, -Math.cos(a) * q * 1.3), c, { lay: i % 3 ? PAINT : GLOW, flat: true }); else K.add(new THREE.IcosahedronGeometry(.06 + R() * .04, 0), M4(p.x, p.y, p.z, i, i), c, { lay: PAINT, flat: true }); }
+  return rockGeo[kind] = K.build();
+}
+export class Mine {
+  constructor(mat) { this.mat = mat; this.group = new THREE.Group(); this.group.visible = false; this.rocks = []; this.lamps = []; }
+  cell(x, z) { return [Math.floor((x - X0) / C), Math.floor((z - Z0) / C)]; }
+  mid(i, k) { return [X0 + (i + .5) * C, Z0 + (k + .5) * C]; }
+  free(i, k) { return i > 0 && k > 0 && i < W - 1 && k < H - 1 && this.map[k * W + i] === 1; }
+  open(floor, day) {
+    for (const c of [...this.group.children]) { this.group.remove(c); if (c.own) c.geometry.dispose(); } const R = this.R = rng(floor * 977 + day * 31 + 5), map = this.map = new Uint8Array(W * H); this.floor = floor; this.rocks = []; this.lamps = []; this.ladder = null; this.shrine = null;
+    // a few round rooms joined together
+    const rooms = [[3.5, 6]]; for (let n = 3 + Math.floor(R() * 2), i = 0; i < n; i++) rooms.push([4 + (i + .6) / n * 11, 3.2 + R() * 5.4]); const dig = (x, z, r) => { for (let k = 1; k < H - 1; k++) for (let i = 1; i < W - 1; i++) if (Math.hypot(i + .5 - x, (k + .5 - z) * 1.15) < r) map[k * W + i] = 1; }; rooms.forEach(([x, z], i) => { dig(x, z, i ? 1.9 + R() * 1.2 : 2.2); if (i) { const [a, b] = rooms[i - 1]; for (let t = 0; t <= 1; t += .1) dig(a + (x - a) * t, b + (z - b) * t, 1.1); } });
+    const look = LOOK(floor), K = new Kit(floor), tiles = []; for (let k = 1; k < H - 1; k++) for (let i = 1; i < W - 1; i++) if (map[k * W + i]) tiles.push([i, k]);
+    const at = tiles.filter(([i, k]) => i < 5).sort((a, b) => Math.hypot(a[0] - 3, a[1] - 6) - Math.hypot(b[0] - 3, b[1] - 6))[0]; this.entry = at; const [ex, ez] = this.mid(...at); this.start = [ex + .4, ez + .5]; this.up = { x: ex - .35, z: ez - .45 };
+    K.box(X0 + W * C / 2, -.05, Z0 + H * C / 2, W * C, .1, H * C, look.floor, { lay: L.ROCK, scale: .45, gain: 1.5 });
+    for (let i = 0; i < 90; i++) { const x = X0 + R() * W * C, z = Z0 + R() * H * C, s = .04 + R() ** 2 * .13; K.add(new THREE.IcosahedronGeometry(1, 0), M4(x, s * .3, z, R() * 3, R() * 3, 0, s, s * .7, s), look.wall, { lay: L.ROCK, gain: 1.4, flat: true }); }
+    // walls: what is hard, and touches a floor
+    for (let k = 0; k < H; k++) for (let i = 0; i < W; i++) { if (map[k * W + i]) continue; let near = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (this.free(i + a, k + b)) near = true; const [x, z] = this.mid(i, k); if (!near) { K.box(x, .62, z, C + .01, 1.24, C + .01, look.top, { lay: L.ROCK, scale: .5, gain: .55 }); continue; } K.box(x, .55, z, C * .98, 1.1, C * .98, look.wall, { lay: L.ROCK, scale: .5, gain: 1.05 }); for (let q = 0; q < 6; q++) { const s = .38 + R() * .30; K.add(new THREE.IcosahedronGeometry(1, 0), M4(x + (R() - .5) * C * .95, .25 + q * .2 + R() * .1, z + (R() - .5) * C * .95, R() * 3, R() * 3, 0, s, s * .8, s), new THREE.Color(look.wall).multiplyScalar(.85 + R() * .35), { lay: L.ROCK, scale: .7, gain: 1.35, flat: true }); } if (R() < .13 && floor > 8) { const c = floor < 17 ? 0x8fd0f0 : 0xb890ff; for (let q = 0; q < 4; q++) K.add(new THREE.ConeGeometry(.09, .55, 5), M4(x + (R() - .5) * .7, 1.25, z + (R() - .5) * .7, (R() - .5) * 1.2, 0, (R() - .5) * 1.2), c, { lay: GLOW, flat: true }); this.lamps.push(V3(x, 1.7, z)); } }
+    // the way back up, with a lamp, and the lift on every fifth floor
+    for (const s of [-1, 1]) K.rod(V3(this.up.x + s * .26, 0, this.up.z), V3(this.up.x + s * .26, 2.7, this.up.z - .35), .045, .04, WHITE, BEAM); for (let i = 0; i < 8; i++) K.rod(V3(this.up.x - .26, .25 + i * .31, this.up.z - .03 - i * .04), V3(this.up.x + .26, .25 + i * .31, this.up.z - .03 - i * .04), .028, .028, WHITE, BEAM); K.cyl(this.up.x + .75, 1.02, this.up.z - .1, .09, .07, .22, 0xffd890, { lay: GLOW, seg: 6 }); K.cyl(this.up.x + .75, .46, this.up.z - .1, .06, .05, .95, WHITE, BEAM); this.lamps.unshift(V3(this.up.x + .7, 1.5, this.up.z + .1));
+    for (let q = 0; q < 2; q++) { const [i, k] = tiles[Math.floor(R() * tiles.length)], [x, z] = this.mid(i, k); if (this.free(i, k - 1)) continue; for (const s of [-1, 1]) K.box(x + s * .55, .9, z - .55, .14, 1.8, .14, WHITE, BEAM); K.box(x, 1.75, z - .55, 1.4, .16, .16, WHITE, { ...BEAM, grain: 'x' }); K.cyl(x, 1.5, z - .5, .08, .06, .2, 0xffd890, { lay: GLOW, seg: 6 }); this.lamps.push(V3(x, 1.5, z - .2)); }
+    const far = tiles.filter(([i, k]) => Math.hypot(i - at[0], k - at[1]) > 2.2); if (floor === STONE) { const c = far.sort((a, b) => b[0] - a[0] || a[1] - b[1])[3]; far.splice(far.indexOf(c), 1); const [x, z] = this.mid(...c); this.shrine = { x, z }; lantern(K, x, .02, z, 1); K.cyl(x, .05, z, .75, .7, .12, look.wall, { lay: L.ROCK, gain: 1.6, seg: 10 }); this.solid = c; } else this.solid = null;
+    const m = new THREE.Mesh(K.build(), this.mat); m.own = true; m.castShadow = m.receiveShadow = true; this.group.add(m);
+    const n = Math.min(far.length - 4, 15 + Math.floor(R() * 6) + (floor === BOTTOM ? 8 : 0)); for (let i = 0; i < n; i++) { const [c] = far.splice(Math.floor(R() * far.length), 1), kind = vein(floor, R()), [x, z] = this.mid(...c), g = new THREE.Mesh(rock(kind), this.mat); g.position.set(x, 0, z); g.rotation.y = R() * 6; g.scale.setScalar(.92 + R() * .2); g.castShadow = g.receiveShadow = true; this.group.add(g); this.rocks.push({ x, z, kind, hp: HARD[kind], g }); }
+    this.under = floor < BOTTOM && this.rocks.length ? this.rocks[Math.floor(R() * this.rocks.length)] : null; this.lit(false); return this;
+  }
+  lit(v) { if (!this.shrine) return; if (v && !this.fire) { const K = new Kit(2); K.ball(0, 0, 0, .2, .27, .2, 0xc080ff, { lay: GLOW }); this.fire = new THREE.Mesh(K.build(), this.mat); } if (v) { this.fire.position.set(this.shrine.x, .46, this.shrine.z); this.group.add(this.fire); if (!this.lamps.some(l => l.s)) this.lamps.unshift(Object.assign(V3(this.shrine.x, .9, this.shrine.z + .3), { s: 1 })); } }
+  near(P, h, r = 1.55) { let b = null, m = 9; for (const q of this.rocks) { const dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - h; if (d < r && d + (1 - Math.cos(a)) * .8 < m && Math.cos(a) > .1) { m = d + (1 - Math.cos(a)) * .8; b = q; } } return b; }
+  // a blow with the hammer: nothing, 'crack', or what came out
+  hit(q, power) { q.hp -= power; q.g.position.x = q.x + (Math.random() - .5) * .06; if (q.hp > 0) return false; this.group.remove(q.g); this.rocks.splice(this.rocks.indexOf(q), 1); if (q === this.under || !this.ladder && !this.rocks.length && this.floor < BOTTOM) this.reveal(q); return true; }
+  reveal(q) { const K = new Kit(3); K.cyl(q.x, .012, q.z, .50, .50, .02, 0x050404, { seg: 14 }); for (let i = 0; i < 12; i++) K.add(new THREE.IcosahedronGeometry(.12, 0), M4(q.x + Math.cos(i * .524) * .54, .03, q.z + Math.sin(i * .524) * .54, i, i), 0x9a9084, { lay: L.ROCK, gain: 1.5, flat: true }); for (const s of [-1, 1]) K.rod(V3(q.x + s * .2, -.2, q.z - .28), V3(q.x + s * .2, .75, q.z - .40), .035, .03, WHITE, BEAM); for (let i = 0; i < 3; i++) K.rod(V3(q.x - .2, .12 + i * .24, q.z - .32 - i * .03), V3(q.x + .2, .12 + i * .24, q.z - .32 - i * .03), .022, .022, WHITE, BEAM); const m = new THREE.Mesh(K.build(), this.mat); m.own = true; m.receiveShadow = true; this.group.add(m); this.ladder = { x: q.x, z: q.z }; }
+  push(P, rad) {
+    const [i, k] = this.cell(P.x, P.z); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (!this.free(i + a, k + b)) { const x0 = X0 + (i + a) * C, z0 = Z0 + (k + b) * C, cx = Math.max(x0, Math.min(x0 + C, P.x)), cz = Math.max(z0, Math.min(z0 + C, P.z)), dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz), r = rad + .08; if (d < r) { if (d > 1e-4) { P.x += dx / d * (r - d); P.z += dz / d * (r - d); } else [P.x, P.z] = this.start; } }
+    const l = this.rocks.map(q => [q.x, q.z, .42]); if (this.shrine) l.push([this.shrine.x, this.shrine.z, .5]); for (const [x, z, s] of l) { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz) || .01, r = s + rad; if (d < r) { P.x += dx / d * (r - d); P.z += dz / d * (r - d); } }
+  }
+}
