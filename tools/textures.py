@@ -56,6 +56,15 @@ def strands(n,seed,base,colors,wmin,wmax,lmin,lmax,lean):
                 if -40<X<N+40 and -l<Y<N: dc.polygon([(X-w/2,Y),(X+w/2,Y),(X+d+w*.3,Y+l),(X+d-w*.3,Y+l)],fill=tuple(int(min(1,max(0,e))*255) for e in q));dh.line([(X,Y),(X+d,Y+l)],fill=int(50+190*k),width=max(1,round(w)))
     return np.asarray(c)/255.,np.asarray(h)/255.
 needle=lambda l,w,b:[(-l/2,0),(-l/4,w/2+b*.6),(l/4,w/2+b*.6),(l/2,0)]
+def pebbles(n,seed,rmin,rmax,colors,power=2.2,flat=.55):
+    """n rounded stones or crumbs pressed into the ground, small ones first. Returns colour, height (0 where there is none) and the shade they throw."""
+    r=np.random.default_rng(seed);C=np.zeros((N,N,3));H=np.zeros((N,N));S=np.ones((N,N));P=np.array([rgb(q) for q in colors])
+    for R in np.sort(rmin+(rmax-rmin)*r.random(n)**power):
+        x,y=r.random(2)*N;a=r.random()*6.283;q=r.uniform(.62,1.);k=int(R*1.7)+3;iy=np.arange(int(y)-k,int(y)+k+1);ix=np.arange(int(x)-k,int(x)+k+1);v,u=np.meshgrid(iy-y,ix-x,indexing='ij');an=np.arctan2(v,u)
+        U=(u*np.cos(a)+v*np.sin(a))/R;V=(-u*np.sin(a)+v*np.cos(a))/(R*q);w=1+.07*np.sin(3*an+x)+.05*np.sin(5*an+y);d=(abs(U)**2.5+abs(V)**2.5)**(1/2.5)/w;m=ss(1.04,.96,d);I=np.ix_(iy%N,ix%N)
+        S[I]*=1-.55*ss(1.45,.95,d);h=np.clip(1-d**2.6,0,1)**flat*(R/rmax)**.6;c=P[r.integers(len(P))]*r.uniform(.82,1.16)*(.80+.34*np.clip(1-d,0,1))[...,None]*(1+.10*(-U*np.sin(a)-V*np.cos(a)))[...,None]
+        C[I]=C[I]*(1-m[...,None])+c*m[...,None];H[I]=np.where(m>.5,np.maximum(h,.02),H[I]*(1-m));S[I]=S[I]*(1-m)+m
+    return C,H,S
 L=[]
 def add(name,c,h,k,rough): L.append((name,np.clip(c,0,1),nrm(h,k),np.clip(np.broadcast_to(rough,h.shape),0,1),h))
 def rockbase(seed):
@@ -84,8 +93,8 @@ n=fbm(4,4,5,45);c,h=scatter(6500,46,needle,'#1d2a0c',['4c6422','5f7a2b','77893a'
 # 5 snow
 n=fbm(4,4,8,51,.5);add('snow',ramp(.6+.5*n,'c9d6e6','e6edf5','fbfdff'),n,2.5,.6)
 # 6 gravel path
-e,_,o,d=cells(900,61,.012);m=ss(.25,.7,o+.6*fbm(5,5,4,62));n=fbm(6,6,7,63,.65);peb=ss(.0,.012,e)*m
-add('gravel',ramp(.45+.7*n,'4d443b','74695d','94897b')*(1-.8*peb[...,None])+.8*peb[...,None]*ramp(o*.8+.2*n+.1,'5d554d','8d857b','b5aca0'),n*.4+peb*.5*(1-ss(0,.03,d)*.5),5,.93)
+n=fbm(5,5,6,63,.6);b=ramp(.45+.6*n+.35*fbm(80,80,2,64),'4a4036','6e6255','8a7d6d');C1,h1,s1=pebbles(1500,61,3,8,['8d857b','a89c8c','75695d','b9ad9c','8a7460']);C2,h2,s2=pebbles(330,62,8,20,['9a9186','b5aa9a','857a6e','a8937a','c4b8a6'])
+c=b*s1[...,None];m=ss(0,.02,h1)[...,None];c=c*(1-m)+C1*m;c=c*s2[...,None];m=ss(0,.02,h2)[...,None];c=c*(1-m)+C2*m;add('gravel',c*(.94+.3*fbm(40,40,3,65))[...,None],n*.15+np.maximum(h1*.35,h2*.8),7,.92)
 # 7 end grain : growth rings centred in the tile
 dx,dy=xx-.5,yy-.5;rr=np.hypot(dx,dy)+.012*fbm(4,4,5,71);an=np.arctan2(dy,dx);q=np.sin(rr*2*np.pi*26+1.5*fbm(3,3,3,72));cr=ss(.965,.995,np.cos(an*3+2.2*fbm(2,2,3,73)))*ss(.05,.12,rr)*ss(.42,.2,rr)
 c=ramp(.62-.55*rr+.22*q+.2*fbm(24,24,4,74),'9a6232','cb9355','e6bf88','f5deb4')*(1-.65*cr)[...,None];add('rings',c,q*.3-cr*.8,4,.85)
@@ -153,9 +162,11 @@ c,h=scatter(1500,281,leaf,'#141d08',['31511a','3f6322','4c7428','2a4717','5b7f30
 # 29 lime plaster, a little uneven from the trowel
 n=fbm(4,4,6,291,.55);t=fbm(14,6,4,292,.6);add('plaster',ramp(.62+.35*n+.22*t,'d9d2c4','ece6da','f8f4ea'),n*.5+t*.35,3,.95)
 # 30 tilled soil: dark crumbs
-e,_,o,d=cells(1500,301,.02);n=fbm(5,5,6,303,.6);cl=ss(0,.016,e);c=ramp(.40+.55*n+.35*(o-.5)+.2*fbm(60,60,2,304),'2c1c12','4d3220','6b4a30','87644a')*(.45+.55*cl)[...,None];add('soil',c,cl*.5+o*.35+n*.5,7,.95)
+n=fbm(5,5,6,303,.6);b=ramp(.42+.5*n,'24160d','3d2718','553823');C1,h1,s1=pebbles(3600,301,2,7,['5a3c26','6b4a30','4a301e','7a5638']);C2,h2,s2=pebbles(420,302,7,19,['6b4a30','7d5a3c','5a3c26','8a6644'],2.6,.8);g=fbm(40,40,3,304)
+c=b*s1[...,None];m=ss(0,.02,h1)[...,None];c=c*(1-m)+C1*m;c=c*s2[...,None];m=ss(0,.02,h2)[...,None];c=c*(1-m)+C2*m*(1+.5*g)[...,None];c=c*.72+.28*rgb('4a2f1d');add('soil',c,n*.4+np.maximum(h1*.4,h2*(1+.25*g)),8,.95)
 # 31 dirt road: packed gravel with small stones
-n=fbm(5,5,6,311,.6);e,_,o,_=cells(1700,312,.01);p=ss(.0,.012,e)*(o>.62);c=ramp(.45+.6*n+.35*fbm(70,70,2,313),'5a4c3b','7d6c55','9c8a70');c=c*(1-.55*p[...,None])+.55*p[...,None]*ramp(o,'8a8378','b5aea2');add('road',c,n*.5+p*.25,5,.95)
+n=fbm(4,4,7,311,.58);f=fbm(90,90,2,313);b=ramp(.46+.75*n+.30*f,'5c4a37','806a50','9d8768','b39c7c');cr,_,_,_=cells(60,314,.09);ck=ss(0,.012,cr)*1.;ck=1-(1-ck)*ss(.0,.2,fbm(3,3,4,315));C1,h1,s1=pebbles(620,316,2,6,['a3937a','8a7a64','b8a88e','7a6a56']);C2,h2,s2=pebbles(70,317,7,17,['a89a84','bcae96','94866f','b09878'],1.8)
+c=b*(.72+.28*ck)[...,None]*(.45+.55*s1)[...,None];m=ss(0,.02,h1)[...,None];c=c*(1-m)+C1*m;c=c*s2[...,None];m=ss(0,.02,h2)[...,None];c=c*(1-m)+C2*m;add('road',c,n*.55+f*.05+ck*.10+np.maximum(h1*.25,h2*.6),6,.95)
 os.makedirs(OUT,exist_ok=True)
 A=np.concatenate([np.concatenate([L[r*4+q][1] for q in range(4)],1) for r in range(8)],0)
 NN=np.concatenate([np.concatenate([np.dstack([L[r*4+q][2][...,:2]*.5+.5,L[r*4+q][3]]) for q in range(4)],1) for r in range(8)],0)

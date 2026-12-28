@@ -32,7 +32,8 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 - `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it; `web/src/thatch.js` its roof; `web/src/carpentry.js` the walls, windows and roofs they share; `web/src/blob.js` soft bodies with fur, for the animals and people
 - `web/src/places.js` bridge, windmill, ruins, lighthouse, jetty, hot spring, greenhouse, stable, the green and its festivals; `web/src/mine.js` the floors of the mine; `web/src/rocks.js` the shapes of boulders
 - `web/src/field.js` soil, plants and debris in the field
-- `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
+- `web/src/craft.js` roof tiles, field stones, boards, hewn beams and worn plaster; `web/src/street.js` benches, lamps, signs, counters and fences; `web/src/soft.js` hair and eyes
+- `web/src/kit.js` the model builder (`more`, `less` and `both` decide what is drawn nearby and far away); `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
 - `web/src/herd.js` how animals and the horse move; `web/src/folk.js` how villagers move
 - `web/src/npc.js` Tilda with her flower cart; her model comes from `tools/npc/make.py`
 - `web/src/hands.js` the gloved hands in first person (made by `tools/glove`)
