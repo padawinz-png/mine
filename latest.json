@@ -1,8 +1,8 @@
 {
- "code": 34,
- "name": "7.0",
- "file": "Mine-7.0.apk",
- "size": 9018959,
- "sha256": "9450cb880d292bf63416145c3443d0556b34beae6cc9f00149ad67ceefbc3a9b",
- "notes": "All graphics reworked: new sky, mountains, sunlight, mirrored water, a lower camera and new buttons. The valley is much bigger, with a story in five chapters, more villagers, a mine, festivals, a horse, a greenhouse and favours. Your save is kept."
+ "code": 35,
+ "name": "8.0",
+ "file": "Mine-8.0.apk",
+ "size": 9245443,
+ "sha256": "e601ea73418f0f9796eea28957aaf25b9df78ff3d9db94ce3b0f7ba07726ac47",
+ "notes": "Much better models: people, animals, houses, props, tools, crops and ground."
 }
