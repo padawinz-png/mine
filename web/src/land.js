@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Geo, buildGeo, M4 } from './props.js';
 import { L, EDGE, LAKE, POND, WATER, groundH, groundLayer, open, inField, inHut, inBarn, inCoop, onRoad, shore, PASTURE, RUN } from './world.js';
 import { trunk, tier, shade, backdrop } from './foliage.js';
+import { mountainMaterial } from './material.js';
 import { squares } from './squares.js';
 import { fbm, ridge, ss, rng, n3 } from './noise.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), Y = V3(0, 1, 0);
@@ -20,10 +21,11 @@ export function buildGround(mat) {
     for (const q of G) if (q.p.length) { const m = new THREE.Mesh(q.build(), mat); m.receiveShadow = true; g.add(m); }
   };
   part(1, 0, 68); part(6, 66, 240);
-  const G = new Geo(), rings = 15, seg = 110, h = (a, r) => { const x = Math.cos(a) * r, z = Math.sin(a) * r, m = ss(205, 330, r) * ss(560, 420, r); return m * Math.max(0, 62 + 62 * ridge(x / 95, 1, z / 95, 4) + 26 * fbm(x / 60, 4, z / 60, 3)) + 6 - 12 * ss(215, 200, r); };
-  const Pt = (i, k) => { const a = (k + (i % 2) * .5) / seg * 6.283185, r = 200 + i * 24 + 7 * n3(i * 3.1, k % seg * 1.7, 2); return V3(Math.cos(a) * r, h(a, r), Math.sin(a) * r); };
-  for (let i = 0; i < rings; i++) for (let k = 0; k < seg; k++) { const a = Pt(i, k), b = Pt(i + 1, k), c = Pt(i + 1, k + 1), d = Pt(i, k + 1), T = (p, q, r) => { const n = q.clone().sub(p).cross(r.clone().sub(p)).normalize(), y = (p.y + q.y + r.y) / 3, l = y > 70 + R() * 14 && n.y > .45 ? L.SNOW : y < 14 + R() * 34 && n.y > .42 ? L.GRASS : L.ROCK, w = Math.atan2(p.z, p.x); G.tri([p, q, r], l, [p, q, r].map(v => l === L.GRASS ? [v.x * .05, v.z * .05] : [w * 9 + (v.x * -Math.sin(w) + v.z * Math.cos(w)) * .035, Math.hypot(v.x, v.z) * .02 + v.y * .04]), 1, .85 + R() * .3); }; if (i % 2) { T(a, d, b); T(b, d, c); } else { T(a, d, c); T(a, c, b); } }
-  g.add(new THREE.Mesh(G.build(), mat)); return g;
+  // the mountains around the valley: one smooth surface, painted by height and slope
+  const rings = 30, seg = 260, h = (a, r) => { const x = Math.cos(a) * r, z = Math.sin(a) * r, m = ss(205, 330, r) * ss(560, 420, r); return m * Math.max(0, 62 + 62 * ridge(x / 95, 1, z / 95, 5) + 26 * fbm(x / 60, 4, z / 60, 4) + 30 * (ridge(x / 38, 3, z / 38, 3) - .5) + 6 * ridge(x / 15, 2, z / 15, 2)) + 6 - 12 * ss(215, 200, r); }, p = [], ix = [];
+  for (let i = 0; i <= rings; i++) for (let k = 0; k <= seg; k++) { const a = (k % seg + (i % 2) * .5) / seg * 6.283185, r = 200 + 355 * (i / rings) ** 1.1; p.push(Math.cos(a) * r, h(a, r), Math.sin(a) * r); if (i < rings && k < seg) { const A = i * (seg + 1) + k, B = A + seg + 1; ix.push(...(i % 2 ? [A, A + 1, B, B, A + 1, B + 1] : [A, A + 1, B + 1, A, B + 1, B])); } }
+  const M = new THREE.BufferGeometry(); M.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); M.setIndex(ix); M.computeVertexNormals(); { const n = M.attributes.normal; for (let i = 0; i <= rings; i++) { const a = i * (seg + 1), b = a + seg, v = V3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); for (const e of [a, b]) n.setXYZ(e, v.x, v.y, v.z); } }
+  g.add(new THREE.Mesh(M, mountainMaterial())); return g;
 }
 
 // the pond and the lake: rippling, see-through near the edge, and frozen in winter
