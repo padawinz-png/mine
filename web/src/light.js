@@ -31,23 +31,34 @@ export class Figures {
 // The picture is drawn aside first, so that bright things can glow and what is far behind can go soft.
 export class Glow {
   constructor(renderer) {
-    this.r = renderer; const T = { type: THREE.HalfFloatType, depthBuffer: false }; this.a = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, T)); this.c = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, T));
+    this.r = renderer; const T = { type: THREE.HalfFloatType, depthBuffer: false }; this.a = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }); this.o = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })); this.deep = true; this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, T)); this.c = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, T));
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene = new THREE.Scene(); this.scene.add(this.quad);
     const V = 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }', M = (f, u) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: V, fragmentShader: f, uniforms: u });
     this.down = M('varying vec2 u; uniform sampler2D t; uniform vec2 p; void main(){ vec3 c=(texture2D(t,u+p*vec2(-1,-1)).rgb+texture2D(t,u+p*vec2(1,-1)).rgb+texture2D(t,u+p*vec2(-1,1)).rgb+texture2D(t,u+p).rgb)*.25; gl_FragColor=vec4(min(c,vec3(6.)),1.); }', { t: { value: null }, p: { value: new THREE.Vector2() } });
     this.blur = M('varying vec2 u; uniform sampler2D t; uniform vec2 p; void main(){ gl_FragColor=vec4(texture2D(t,u).rgb*.227+(texture2D(t,u+p*1.385).rgb+texture2D(t,u-p*1.385).rgb)*.316+(texture2D(t,u+p*3.231).rgb+texture2D(t,u-p*3.231).rgb)*.0703,1.); }', { t: { value: null }, p: { value: new THREE.Vector2() } });
-    this.last = M(`varying vec2 u; uniform sampler2D t,s,g; uniform float e,far,k; ${GRADE}
+    // soft shade where things meet: around every point, how much of what is near stands in front of it
+    const DEEP = 'uniform highp sampler2D D; uniform vec4 z; float zed(vec2 u){ return z.x*z.y/(z.y-texture2D(D,u).r*(z.y-z.x)); }', Z = { value: new THREE.Vector4() }, D = { value: this.a.depthTexture }; this.z = Z.value;
+    this.ao = M(`varying vec2 u; uniform vec2 p; ${DEEP}
+vec3 at(vec2 u){ float d=zed(u); return vec3((u*2.-1.)*z.zw*d,-d); }
+void main(){ vec3 P=at(u); float d=-P.z; if(d>85.){ gl_FragColor=vec4(1.); return; } vec3 x0=P-at(u-vec2(p.x,0.)),x1=at(u+vec2(p.x,0.))-P,y0=P-at(u-vec2(0.,p.y)),y1=at(u+vec2(0.,p.y))-P; vec3 n=normalize(cross(abs(x0.z)<abs(x1.z)?x0:x1,abs(y0.z)<abs(y1.z)?y0:y1));
+ float a=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))))*6.283,o=0.; float R=mix(.55,2.2,smoothstep(8.,60.,d)); vec2 r=min(vec2(.5*R/d)/z.zw,vec2(.12));
+ for(int i=0;i<9;i++){ float k=(float(i)+.6)/9.,b=a+float(i)*2.4; vec3 v=at(u+vec2(cos(b),sin(b))*r*k)-P; float q=dot(v,v); o+=max(0.,dot(v,n)-.012*d*.35-.015)*smoothstep(R*R*1.6,R*R*.3,q)/(q+.02); }
+ gl_FragColor=vec4(vec3(clamp(1.-o*R*.20,0.,1.)),1.); }`, { D, z: Z, p: { value: new THREE.Vector2() }, t: { value: null } });
+    this.even = M(`varying vec2 u; uniform sampler2D t; uniform vec2 p; ${DEEP}
+void main(){ float d=zed(u),s=0.,w=0.; for(int i=0;i<16;i++){ vec2 q=u+p*(vec2(mod(float(i),4.),floor(float(i)*.25))-1.5); float k=max(.001,1.-abs(zed(q)-d)*3./(.3+d*.06)); s+=texture2D(t,q).r*k; w+=k; } gl_FragColor=vec4(vec3(s/w),1.); }`, { D, z: Z, p: { value: new THREE.Vector2() }, t: { value: null } });
+    this.last = M(`varying vec2 u; uniform sampler2D t,s,g,o; uniform float e,far,k,ao,foc; ${DEEP} ${GRADE}
 float lin(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
-void main(){ vec3 c=texture2D(t,u).rgb,b=texture2D(s,u).rgb,w=texture2D(g,u).rgb; float f=far*smoothstep(.84,1.06,u.y); c=mix(c,b,f*.8); c+=k*(w*smoothstep(.55,1.6,lin(w))*.40+b*smoothstep(1.1,2.4,lin(b))*.18); c=mix(c,w,.05*k);
+void main(){ vec3 c=texture2D(t,u).rgb,b=texture2D(s,u).rgb,w=texture2D(g,u).rgb; float d=zed(u),f=max(smoothstep(45.,260.,d)*.55*step(d,700.),smoothstep(.42,.18,d/foc)*.9),tk=(1.-smoothstep(3.,5.,foc))*smoothstep(1.6,6.,d/foc)*.92*step(d,900.); f=max(f*far,tk); c=mix(c,b,f); if(ao>0.){ float q=mix(1.,texture2D(o,u).r,ao); float l=lin(c); c*=mix(vec3(q),mix(vec3(q),vec3(1.),smoothstep(.5,1.6,l)),.6)*mix(vec3(.90,.95,1.10),vec3(1.),q); } c+=k*(w*smoothstep(.55,1.6,lin(w))*.40+b*smoothstep(1.1,2.4,lin(b))*.18); c=mix(c,w,.05*k);
  vec2 q=(u-.5)*vec2(1.05,.95); c*=1.-.42*smoothstep(.16,.66,dot(q,q)); gl_FragColor=vec4(farmLook(c*e),1.);
  #include <colorspace_fragment>
-}`, { t: { value: this.a.texture }, s: { value: this.b[0].texture }, g: { value: this.c[0].texture }, e: { value: 1 }, far: { value: 1 }, k: { value: 1 } });
+}`, { t: { value: this.a.texture }, s: { value: this.b[0].texture }, g: { value: this.c[0].texture }, e: { value: 1 }, far: { value: 1 }, k: { value: 1 }, o: { value: this.o[1].texture }, ao: { value: 1 }, foc: { value: 9 }, D, z: Z });
   }
-  size(w, h) { const q = (t, k) => t.setSize(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k))); q(this.a, 1); this.b.forEach(t => q(t, 4)); this.c.forEach(t => q(t, 12)); }
+  size(w, h) { const q = (t, k) => t.setSize(Math.max(2, Math.round(w / k)), Math.max(2, Math.round(h / k))); q(this.a, 1); this.o.forEach(t => q(t, 2)); this.b.forEach(t => q(t, 4)); this.c.forEach(t => q(t, 12)); }
   pass(m, from, to, px, py) { m.uniforms.t.value = from.texture; m.uniforms.p.value.set(px / from.width, py / from.height); this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   begin() { this.r.setRenderTarget(this.a); }
-  end(exposure, far) {
-    const r = this.r, need = r.shadowMap.needsUpdate, auto = r.autoClear; r.shadowMap.needsUpdate = false; r.autoClear = false; const { a, b, c } = this; this.pass(this.down, a, b[0], 1, 1); this.pass(this.blur, b[0], b[1], 1, 0); this.pass(this.blur, b[1], b[0], 0, 1); this.pass(this.down, b[0], c[0], 1, 1); for (let i = 0; i < 2; i++) { this.pass(this.blur, c[0], c[1], 1 + i, 0); this.pass(this.blur, c[1], c[0], 0, 1 + i); }
+  // cam: whose picture it is. shade: whether to work out the soft shade
+  end(exposure, far, cam, shade, focus = 9) {
+    const r = this.r, need = r.shadowMap.needsUpdate, auto = r.autoClear; r.shadowMap.needsUpdate = false; r.autoClear = false; const { a, b, c } = this; const T = Math.tan(cam.fov * Math.PI / 360); this.z.set(cam.near, cam.far, T * cam.aspect, T); this.last.uniforms.foc.value = focus; this.last.uniforms.ao.value = shade ? 1 : 0; if (shade) { this.pass(this.ao, a, this.o[0], .5, .5); const n = this.o[0]; this.ao.uniforms.p.value.set(1 / n.width, 1 / n.height); this.pass(this.even, n, this.o[1], 1, 1); } this.pass(this.down, a, b[0], 1, 1); this.pass(this.blur, b[0], b[1], 1, 0); this.pass(this.blur, b[1], b[0], 0, 1); this.pass(this.down, b[0], c[0], 1, 1); for (let i = 0; i < 2; i++) { this.pass(this.blur, c[0], c[1], 1 + i, 0); this.pass(this.blur, c[1], c[0], 0, 1 + i); }
     const u = this.last.uniforms; u.e.value = exposure; u.far.value = far; this.quad.material = this.last; r.setRenderTarget(null); r.render(this.scene, this.cam); r.shadowMap.needsUpdate = need; r.autoClear = auto;
   }
 }

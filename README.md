@@ -25,12 +25,12 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 - `web/src/sim.js` the rules, without any graphics; `npm test` plays them for hundreds of days
 - `web/src/tale.js` the story, favours and festivals, as text and numbers; `web/src/quest.js` their rules, and what bites and what lies in the mine
 - `web/src/main.js` the farmer, tools, fishing, camera, clock, lighting, saving
-- `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card
+- `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card; `web/src/skin.css` their look (fonts Fredoka and Nunito under the Open Font License, see `web/assets/fonts-OFL.txt`)
 - `web/src/world.js` where everything is and the shape of the ground
 - `web/src/land.js` ground, water, forest, grass, rain and snow
-- `web/src/light.js` colours of the picture, cloud shadows, moving shadows, glow; `web/src/meadow.js` grass, wild flowers, butterflies, fireflies; `web/src/decor.js` bushes, ferns, stones, water lilies
+- `web/src/light.js` colours of the picture, cloud shadows, moving shadows, glow, soft shade in corners and the blur of near and far things; `web/src/meadow.js` grass, wild flowers, butterflies, fireflies; `web/src/decor.js` bushes, ferns, stones, water lilies
 - `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it; `web/src/thatch.js` its roof; `web/src/carpentry.js` the walls, windows and roofs they share; `web/src/blob.js` soft bodies with fur, for the animals and people
-- `web/src/places.js` bridge, windmill, ruins, lighthouse, jetty, hot spring, greenhouse, stable, the green and its festivals; `web/src/mine.js` the floors of the mine
+- `web/src/places.js` bridge, windmill, ruins, lighthouse, jetty, hot spring, greenhouse, stable, the green and its festivals; `web/src/mine.js` the floors of the mine; `web/src/rocks.js` the shapes of boulders
 - `web/src/field.js` soil, plants and debris in the field
 - `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
 - `web/src/herd.js` how animals and the horse move; `web/src/folk.js` how villagers move

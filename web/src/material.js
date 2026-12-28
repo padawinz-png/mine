@@ -4,10 +4,10 @@
 // Per-vertex data: auv (texture coordinates), adat (layer, sky openness, tint)
 import * as THREE from 'three';
 import { takeSun, MEADOW } from './light.js';
-import { FIELD } from './world.js';
+import { FIELD, PLAZA } from './world.js';
 export const shared = { tAlb: { value: null }, tNrm: { value: null }, tFol: { value: null }, uFull: { value: 0 }, uWind: { value: 0 }, uCave: { value: .06 }, uDay: { value: 0 },
   uSeason: { value: 0 }, uSnow: { value: 0 }, uSee: { value: new THREE.Vector4(0, 0, 0, 0) },
-  tNoi: { value: null }, uTime: { value: 0 }, uCloud: { value: 0 }, uFig: { value: 0 }, tFig: { value: null }, mFig: { value: new THREE.Matrix4() }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDark: { value: 0 }, uLo: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uDry: { value: new THREE.Color() } };      // season 0 to 3; how much snow lies; where the farmer is, so that trees in front of the camera give way (w: on)
+  tNoi: { value: null }, uTime: { value: 0 }, uCloud: { value: 0 }, uFig: { value: 0 }, tFig: { value: null }, mFig: { value: new THREE.Matrix4() }, uLamp: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uDark: { value: 0 }, uAir: { value: new THREE.Color() }, uFar: { value: new THREE.Color() }, uLo: { value: new THREE.Color() }, uHi: { value: new THREE.Color() }, uDry: { value: new THREE.Color() } };      // season 0 to 3; how much snow lies; where the farmer is, so that trees in front of the camera give way (w: on)
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load ' + src.slice(0, 40))); i.src = src; });
 // the painted branches: 8 tiles of 512 px. Clear pixels get the colour of the leaves, so that no dark edge shows from far away.
 async function loadFoliage(renderer, src) {
@@ -25,6 +25,12 @@ export async function loadTextures(renderer, alb, nrm, fol) {
   shared.tAlb.value = await arrayTexture(renderer, alb, THREE.SRGBColorSpace); shared.tNrm.value = await arrayTexture(renderer, nrm, THREE.NoColorSpace); shared.tFol.value = await loadFoliage(renderer, fol);
 }
 const swap = (s, [a, b]) => { if (!s.includes(a)) throw new Error('shader: ' + a); return s.replace(a, b); };
+// the square: stones laid in rings. Gives the colour, and in n how the surface leans
+const PAVE = `float hs(vec2 p){ return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5); }
+vec3 pave(vec2 p,out vec3 n){ float r=length(p),w=.44,k=floor(r/w),c=max(5.,floor((k+.5)*w*6.283/.60)),a=atan(p.y,p.x)/6.28318+.5,u=a*c+hs(vec2(k,3.)),id=floor(u); float big=mod(k,5.)<.5?1.:0.;
+ vec2 hf=vec2((k+.5)*w*3.14159/c,w*.5),f=vec2((fract(u)-.5)*2.*hf.x,(fract(r/w)-.5)*w),q=abs(f)-hf+.095+.03*hs(vec2(id,k)); float d=length(max(q,0.))+min(max(q.x,q.y),0.)-.07,px=max(length(dFdx(p)),length(dFdy(p))); float m=smoothstep(px*.7+.008,-px*.7-.008,d),h=smoothstep(.0,-.07,d);
+ vec2 e=r>.01?p/r:vec2(1.,0.),s=(q.x>q.y?vec2(sign(f.x),0.):vec2(0.,sign(f.y)))*(1.-h)*m*.55+(vec2(hs(vec2(id,k+7.)),hs(vec2(id,k+9.)))-.5)*.16*m; n=vec3(e*s.y+vec2(-e.y,e.x)*s.x,0.);
+ float t=hs(vec2(id*1.7,k)); vec3 st=mix(mix(vec3(.40,.37,.34),vec3(.62,.55,.46),t),vec3(.50,.33,.25),step(.86,hs(vec2(id,k*3.)))*.6); st=mix(st,vec3(.36,.37,.40)*(.85+.4*t),big); vec4 z=texture2D(tNoi,p*.55); st*=.80+.42*z.r+.10*(z.a-.5); vec3 gap=mix(vec3(.17,.14,.10),vec3(.17,.25,.07),smoothstep(.5,.72,texture2D(tNoi,p*.13).g)); return mix(gap,st*(.82+.18*h),m); }`;
 export function makeMaterial(opt = {}, { wind = false, gloss = false, leafy = false, ground = null, body = false, own = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...opt });
   m.onBeforeCompile = s => {
@@ -65,20 +71,23 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay,uDark,uSeason,u
     if (ground) {      // the surface comes from a map (see groundMap), so that paths and shores have soft, natural edges
       s.uniforms.tMap = { value: ground.map }; const G = (n, l) => ` if(gw.${n}>.004){ vec3 a=textureGrad(tAlb,vec3(vAuv,${l}.),gx,gy).rgb; float h=gw.${n}*(.55+dot(a,vec3(.6))); gs+=h; tA+=a*h; tN+=textureGrad(tNrm,vec3(vAuv,${l}.),gx,gy).rgb*h; if(h>gb){ gb=h; lay=${l}.; } }`;
       s.vertexShader = swap(swap(s.vertexShader, ['varying vec2 vAuv;', 'varying vec2 vAuv,vGr;']), ['vAuv=auv;', `vAuv=auv; vGr=position.xz/${ground.size.toFixed(1)}+.5;`]);
-      s.fragmentShader = [['varying vec2 vAuv;', 'varying vec2 vAuv,vGr; uniform sampler2D tMap;'], ['vec3 tA=texture(tAlb,vec3(vAuv,lay)).rgb; vec3 tN=texture(tNrm,vec3(vAuv,lay)).rgb;', `vec3 tA=vec3(0.),tN=vec3(0.); float gd=.3; vec2 gx=dFdx(vAuv),gy=dFdy(vAuv);
+      s.fragmentShader = [['varying vec2 vAuv;', 'varying vec2 vAuv,vGr; uniform sampler2D tMap;'], ['void main() {', PAVE + '\nvoid main() {'], ['vec3 tA=texture(tAlb,vec3(vAuv,lay)).rgb; vec3 tN=texture(tNrm,vec3(vAuv,lay)).rgb;', `vec3 tA=vec3(0.),tN=vec3(0.); float gd=.3; vec2 gx=dFdx(vAuv),gy=dFdy(vAuv);
  if(max(abs(vGr.x-.5),abs(vGr.y-.5))>.498){ tA=texture(tAlb,vec3(vAuv,lay)).rgb; tN=texture(tNrm,vec3(vAuv,lay)).rgb; } else { vec3 m=texture2D(tMap,vGr).rgb; float gn=texture2D(tNoi,vWp.xz*.41).g*.9+texture2D(tNoi,vWp.xz*1.3).r*.35-.60; m=smoothstep(.36,.64,m+gn*.27*step(.02,m)*step(m,vec3(.98))); vec4 gw=vec4(m,max(0.,1.-m.r-m.g-m.b)); float gs=0.,gb=0.;
 ${G('r', 31)}
 ${G('g', 6)}
 ${G('b', 17)}
  if(gw.a>.004){ float h=gw.a*.95; gd=textureGrad(tAlb,vec3(vAuv,4.),gx,gy).g; gs+=h; tA+=vec3(.2)*h; tN+=vec3(.5,.5,.85)*h; if(h>gb){ gb=h; lay=4.; } }
  tA/=gs; tN/=gs; }
- { vec2 P=vWp.xz; vec4 z=texture2D(tNoi,P*.05); if(lay==4.){ float d=gd,near=smoothstep(26.,12.,length(vViewPosition)); tA=meadow(P)*(.70+.95*d)*mix(1.,.80,near); } else if(lay==6.||lay==31.){ tA*=mix(vec3(1.02,.96,.88),vec3(1.24,1.16,1.02),z.r)*(lay==31.?vec3(1.62,1.45,1.22):vec3(1.66,1.48,1.26)); } else if(lay==17.){ vec2 q=abs(P-vec2(${(FIELD.x + FIELD.w / 2).toFixed(1)},${(FIELD.z + FIELD.h / 2).toFixed(1)}))-vec2(${(FIELD.w / 2).toFixed(1)},${(FIELD.h / 2).toFixed(1)}); if(max(q.x,q.y)<.1){ gx*=1.3; gy*=1.3; float d=textureGrad(tAlb,vec3(vAuv*1.3,30.),gx,gy).g; vec3 so=mix(vec3(.27,.165,.090),vec3(.52,.35,.21),smoothstep(.03,.34,d+z.g*.14)); float g=smoothstep(.60,.80,texture2D(tNoi,P*.09).r*.6+texture2D(tNoi,P*.31).g*.4+.10*d); tA=mix(so,meadow(P)*(.6+.9*d),g*.8); } } }`]].reduce(swap, s.fragmentShader);
+ { vec2 P=vWp.xz; vec4 z=texture2D(tNoi,P*.05); if(lay==4.){ float d=gd,near=smoothstep(26.,12.,length(vViewPosition)); tA=meadow(P)*(.70+.95*d)*mix(1.,.80,near); } else if(lay==6.&&length(P-vec2(${PLAZA.x.toFixed(1)},${PLAZA.z.toFixed(1)}))<${(PLAZA.r + 1.2).toFixed(1)}){ vec3 pn; tA=pave(P-vec2(${PLAZA.x.toFixed(1)},${PLAZA.z.toFixed(1)}),pn)*1.12; tN=vec3(.5+pn.x*.5,.5+pn.y*.5,.82); } else if(lay==6.||lay==31.){ vec3 av=textureGrad(tAlb,vec3(vAuv,lay),gx*40.,gy*40.).rgb; tA=mix(av,tA,.62); tN.xy=mix(vec2(.5),tN.xy,.7); tA*=mix(vec3(1.02,.96,.88),vec3(1.24,1.16,1.02),z.r)*(lay==31.?vec3(1.62,1.45,1.22):vec3(1.66,1.48,1.26)); } else if(lay==17.){ vec2 q=abs(P-vec2(${(FIELD.x + FIELD.w / 2).toFixed(1)},${(FIELD.z + FIELD.h / 2).toFixed(1)}))-vec2(${(FIELD.w / 2).toFixed(1)},${(FIELD.h / 2).toFixed(1)}); if(max(q.x,q.y)<.1){ gx*=1.3; gy*=1.3; float d=textureGrad(tAlb,vec3(vAuv*1.3,30.),gx,gy).g; float fu=abs(fract(P.y+.06*sin(P.x*2.1)+.05*z.r)-.5)*2.,lp=texture2D(tNoi,P*.62).g; vec3 so=mix(vec3(.23,.125,.062),vec3(.56,.345,.19),smoothstep(.02,.36,d+z.g*.12+(lp-.5)*.16))*mix(.70,1.14,smoothstep(.05,.75,fu)); tN.y=clamp(tN.y+(fract(P.y+.06*sin(P.x*2.1)+.05*z.r)>.5?.13:-.13)*(1.-fu*.6),0.,1.); float g=smoothstep(.60,.80,texture2D(tNoi,P*.09).r*.6+texture2D(tNoi,P*.31).g*.4+.10*d); tA=mix(so,meadow(P)*(.6+.9*d),g*.8); } } }`]].reduce(swap, s.fragmentShader);
     }
     if (ground) { s.fragmentShader = [[' if(lay==0.||lay==17.', ' if(false&&lay==17.'], ['#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
 void earthLight(const in IncidentLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in PhysicalMaterial m,inout ReflectedLight r){ r.directDiffuse+=saturate(dot(n,l.direction))*l.color*BRDF_Lambert(m.diffuseColor); }
 #undef RE_Direct
 #define RE_Direct earthLight`]].reduce(swap, s.fragmentShader); }      // the ground does not shine
     if (body) s.fragmentShader = s.fragmentShader.replace('if(uSnow>0.&&', 'if(false&&');      // people and animals shake the snow off
+    if (body) s.fragmentShader = swap(s.fragmentShader, ['#include <opaque_fragment>', `{ float up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5,ed=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.2); outgoingLight+=uDay*up*ed*mix(vec3(.30,.36,.46),diffuseColor.rgb*1.5,.55)*.62;      // the sky on their edges
+ if(lay==37.){ outgoingLight+=diffuseColor.rgb*uDay*vec3(.17,.075,.05)*(1.-.5*up); } }      // skin lets some light through
+#include <opaque_fragment>`]);
     if (leafy) s.fragmentShader = [
       ['uniform sampler2DArray tAlb,tNrm;', 'uniform sampler2DArray tAlb,tNrm,tFol; bool fol;'], ['vec3 tA=texture(tAlb,vec3(vAuv,lay)).rgb; vec3 tN=texture(tNrm,vec3(vAuv,lay)).rgb;', 'if(uSee.w>0.){ vec3 e=(viewMatrix*vec4(uSee.xyz,1.)).xyz,v=-vViewPosition; float k=dot(v,e)/dot(e,e); if(k<.93){ float r=length(v-e*max(k,0.)); float R=mix(1.6,3.8,clamp(k,0.,1.)); if(r<R&&fract(dot(floor(gl_FragCoord.xy),vec2(.7549,.5698)))>=smoothstep(.72,1.,r/R)) discard; } } vec3 tA,tN;'],
       [' if(lay==0.||', ` fol=lay>39.5; if(fol){ vec2 px=vec2(length(dFdx(vAuv)),length(dFdy(vAuv)))*512.; float ml=max(0.,log2(max(px.x,px.y)+1e-6)); vec4 F=texture(tFol,vec3(vAuv,lay-40.));
@@ -109,15 +118,17 @@ export function leafDepth() {
 }
 // far mountains: woods at the foot, then rock, and snow where it can lie
 export function mountainMaterial() {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tAlb: shared.tAlb, uSeason: shared.uSeason, uSnow: shared.uSnow, uDay: shared.uDay });
+  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, fog: false });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { tAlb: shared.tAlb, uSeason: shared.uSeason, uSnow: shared.uSnow, uDay: shared.uDay, uAir: shared.uAir, uFar: shared.uFar });
     s.vertexShader = [['#include <common>', '#include <common>\nvarying vec3 vW,vN;'], ['#include <begin_vertex>', '#include <begin_vertex>\nvW=position; vN=normal;']].reduce(swap, s.vertexShader);
-    s.fragmentShader = [['#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tAlb; uniform float uSeason,uSnow,uDay; varying vec3 vW,vN;'], ['#include <map_fragment>', `
- vec3 n=normalize(vN),w=abs(n); w=w*w; w/=w.x+w.y+w.z; vec3 q=vW*.028; q.y*=1.25;
- vec3 r=texture(tAlb,vec3(q.zy,0.)).rgb*w.x+texture(tAlb,vec3(q.xz,0.)).rgb*w.y+texture(tAlb,vec3(q.xy,0.)).rgb*w.z, r2=texture(tAlb,vec3(q.zy*.27,0.)).rgb*w.x+texture(tAlb,vec3(q.xz*.27,0.)).rgb*w.y+texture(tAlb,vec3(q.xy*.27,0.)).rgb*w.z;
- float g=dot(r,vec3(.33)),b=dot(r2,vec3(.33)),e=(g-.45)*.9+(b-.45)*1.3; vec3 c=mix(r,r2,.5)*vec3(1.02,1.,1.03)*(.62+.62*smoothstep(-.22,.28,e));
- float t=texture(tAlb,vec3(vW.xz*.11,13.)).g+.6*texture(tAlb,vec3(vW.zy*.09,13.)).g; vec3 f=mix(vec3(.045,.085,.045),vec3(.14,.22,.10),smoothstep(.10,.55,t)); if(uSeason==2.) f=mix(f,vec3(.30,.20,.07),.45*step(.33,t)); f=mix(f,vec3(.62,.67,.74),uSnow*.55*smoothstep(.2,.5,t));
- float wood=smoothstep(9.,-9.,vW.y-58.-e*60.)*smoothstep(.25,.5,n.y); c=mix(c,f,wood);
- float snow=smoothstep(-.10,.10,(n.y-.62)*.9+(vW.y-mix(70.,24.,uSnow))*.012+e*.55); c=mix(c,vec3(.60,.66,.75)*(.90+.2*g),snow); diffuseColor.rgb=c;`], ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*.10;']].reduce(swap, s.fragmentShader); };
+    s.fragmentShader = [['#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray tAlb; uniform float uSeason,uSnow,uDay; uniform vec3 uAir,uFar; varying vec3 vW,vN;'], ['#include <map_fragment>', `
+ vec3 n=normalize(vN),w=abs(n); w=w*w; w/=w.x+w.y+w.z; vec3 q=vW*.020; q.y*=1.1; float far=smoothstep(290.,430.,length(vW.xz));
+ float g=dot(texture(tAlb,vec3(q.zy,0.)).rgb*w.x+texture(tAlb,vec3(q.xz,0.)).rgb*w.y+texture(tAlb,vec3(q.xy,0.)).rgb*w.z,vec3(.33)), b=dot(texture(tAlb,vec3(q.zy*.27,0.)).rgb*w.x+texture(tAlb,vec3(q.xz*.27,0.)).rgb*w.y+texture(tAlb,vec3(q.xy*.27,0.)).rgb*w.z,vec3(.33)),e=(g-.45)*.9+(b-.45)*1.3;
+ vec3 c=mix(vec3(.20,.21,.26),vec3(.50,.47,.47),smoothstep(-.35,.35,e));
+ float t=texture(tAlb,vec3(vW.xz*.09,13.)).g+.6*texture(tAlb,vec3(vW.zy*.07,13.)).g,big=texture(tAlb,vec3(vW.xz*.006,5.)).g; vec3 f=mix(vec3(.030,.085,.045),vec3(.16,.30,.10),smoothstep(.10,.60,t)*(.5+.6*big)); f=mix(f,vec3(.24,.36,.13),smoothstep(.55,.85,n.y*big*1.35)*.5*(1.-far)); if(uSeason==2.) f=mix(f,mix(vec3(.42,.17,.04),vec3(.46,.33,.07),t),.62*step(.30,t)); f=mix(f,vec3(.62,.67,.74),uSnow*.6*smoothstep(.2,.5,t));
+ float wood=max(1.-far*1.6,smoothstep(8.,-8.,vW.y-52.-e*44.)*smoothstep(.20,.45,n.y)); c=mix(c,f,clamp(wood,0.,1.));
+ float snow=far*smoothstep(-.07,.07,(n.y-.52)*.75+(vW.y-mix(84.,34.,uSnow))*.011+e*.42); c=mix(c,vec3(.80,.86,.97)*(.92+.16*g),snow); diffuseColor.rgb=c;`], ['#include <aomap_fragment>', 'reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*.10;'],
+      ['#include <opaque_fragment>', `{ float r=length(vViewPosition),a=1.-exp(-max(0.,r-110.)/430.); a=clamp(a*mix(1.12,.62,smoothstep(20.,120.,vW.y)),0.,1.); outgoingLight=mix(outgoingLight,mix(uAir,uFar,smoothstep(0.,120.,vW.y)*.75),a); }      // the air between makes far things pale and blue
+#include <opaque_fragment>`]].reduce(swap, s.fragmentShader); };
   return m;
 }

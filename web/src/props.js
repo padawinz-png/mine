@@ -29,15 +29,18 @@ export class Geo {              // accumulates flat triangles in the shared vert
 export function buildGeo(p, n, u, d) { const g = new THREE.BufferGeometry(), F = a => a instanceof Float32Array ? a : new Float32Array(a); g.setAttribute('position', new THREE.BufferAttribute(F(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(F(n), 3)); g.setAttribute('auv', new THREE.BufferAttribute(F(u), 2)); g.setAttribute('adat', new THREE.BufferAttribute(F(d), 3)); g.computeBoundingSphere(); return g; }
 
 export function buildSky() {
-  const u = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, cloud: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, t: { value: 0 }, star: { value: 0 } };
+  const u = { top: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, cloud: { value: new THREE.Color() }, shade: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, t: { value: 0 }, star: { value: 0 }, much: { value: 0 } };
   const m = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `
-varying vec3 d; uniform vec3 top,hor,cloud,sunC,sun; uniform float t,star;
-float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y);} 
-float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);} 
-float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*vn(p); p=p*2.03+17.; a*=.5; } return s; }
-void main(){ vec3 n=normalize(d); float y=max(n.y,0.); vec3 c=mix(hor,top,1.-exp(-y*4.2)); float s=max(dot(n,sun),0.);
- c+=sunC*(pow(s,900.)*6.+pow(s,40.)*.22+pow(s,6.)*.07); if(star>0.){ vec2 q=n.xz/(n.y+.35)*70.; float r=h2(floor(q)); c+=star*step(.992,r)*(1.-smoothstep(.0,.35,length(fract(q)-.5)))*step(0.,n.y); }
- vec2 p=n.xz/(y+.14)*.75+t*.004; float k=smoothstep(.52,.80,fb(p+fb(p*1.7)*.5))*smoothstep(0.,.12,n.y)*.85; c=mix(c,cloud*(1.+.35*pow(s,3.)),k);
+varying vec3 d; uniform vec3 top,hor,cloud,shade,sunC,sun; uniform float t,star,much;
+float h3(vec3 p){ p=fract(p*.3183099+vec3(.71,.113,.419)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float vn(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec2 e=vec2(0.,1.); return mix(mix(mix(h3(i),h3(i+e.yxx),f.x),mix(h3(i+e.xyx),h3(i+e.yyx),f.x),f.y),mix(mix(h3(i+e.xxy),h3(i+e.yxy),f.x),mix(h3(i+e.xyy),h3(i+e.yyy),f.x),f.y),f.z); }
+float fb(vec3 p){ return vn(p)*.5+vn(p*2.03+7.)*.26+vn(p*4.1+3.)*.14+vn(p*8.3+1.)*.075+vn(p*16.7)*.04; }
+// heaps of cloud that stand over the horizon: flat below, round above
+float heap(vec3 n){ vec3 q=vec3(normalize(n.xz)*3.1,n.y*5.2).xzy; q.x+=t*.012; float b=vn(q*vec3(.55,.12,.55)+4.); return fb(q*1.5+.3)-.63+.40*b-n.y*.55+.55*smoothstep(.02,.14,n.y)-.42+much*.25; }
+void main(){ vec3 n=normalize(d); float y=max(n.y,0.); float s=max(dot(n,sun),0.); vec3 c=mix(hor,top,pow(1.-exp(-y*3.4),.85)); c+=sunC*(pow(s,1400.)*8.+pow(s,60.)*.22+pow(s,5.)*.09);
+ if(star>0.){ vec2 q=n.xz/(n.y+.35)*70.; vec3 i=vec3(floor(q),1.); float r=h3(i); c+=star*step(.988,r)*(.4+.6*h3(i+9.))*(1.-smoothstep(.0,.35,length(fract(q)-.5)))*step(0.,n.y); }
+ if(n.y>-.02){ float k=heap(n); if(k>0.){ vec3 l=normalize(n+vec3(sun.x*.05,.05+sun.y*.03,sun.z*.05)); float k2=heap(l),li=clamp(.62+(k-k2)*2.6-k*.30,0.,1.); vec3 w=mix(shade,cloud*(1.12+.5*pow(s,4.)),li); c=mix(c,mix(w,hor,.55*exp(-y*14.)),smoothstep(0.,.10,k)*.96); }
+  vec3 q=vec3(n.xz/(y+.22)*.9,0.); q.xy+=t*.006; float w=smoothstep(.50,.82,fb(q*vec3(1.,2.2,1.)+vn(q)*.8)); c=mix(c,cloud,w*.34*smoothstep(.10,.4,y)); }
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>

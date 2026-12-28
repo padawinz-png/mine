@@ -62,6 +62,7 @@ export const open = (x, z, m = 0) => under(x) || CLEAR.some(q => out(x, z, ...q)
 const yard = (x, z, n) => rect(x, z, -17.4, -6.4, -9.6, -1.2, n) || rect(x, z, HUT.x + HUT.door - .75, HUT.x + HUT.door + .75, -13.2, -9, n * .4);
 const LIST = Object.values(HOUSES), front = (x, z, n) => LIST.some(h => z > h.z - 4 && z < h.road + 2 && Math.abs(x - h.x) < 12 && (rect(x, z, h.x - 3.6, h.x + 3.6, h.z - 2.6, h.z + (h.home ? 2.9 : 4.6), n) || Math.abs(x - h.x - (h.road !== 1 || h.x < 20 || h.home ? 0 : (PLAZA.x - h.x) * .4 * ss(h.z + 4, 0, z))) < (h.home ? .8 : 1.1) + n && z > h.z && z < h.road));
 export function groundLayer(x, z) {
+  if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return L.GRASS;
   const n = .7 * fbm(x / 1.7, 6, z / 1.7, 1); if (inField(x, z)) return L.FOREST; const w = shore(x, z); if (w < .5 + n * .5 || w < 5.5 + 3 * n && z > 74 && x < 52 && x > 4) return L.GRAVEL; if (inBarn(x, z, .5) || inCoop(x, z, .5) || inGlass(x, z, .4)) return L.ROAD;
   const p = Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.r + n, g = Math.hypot(x - GREEN.x, z - GREEN.z), q = Math.hypot(x - RUIN.x, z - RUIN.z); if (p || Math.abs(g - GREEN.r + .9) < .9 + n * .5 || q < RUIN.r + n || cliff(x, z) > .03 && cliff(x, z) < .9) return L.GRAVEL;
   if (onRoad(x, z, n) || yard(x, z, n) || front(x, z, n) || inHut(x, z, .3) || rect(x, z, 10, 26, -73, -61, n * 2) || rect(x, z, 16.2, 19.8, -76, -72, n) || Math.hypot(x - MILL.x, z - MILL.z) < 4.6 + n || Math.hypot(x - LIGHT.x, z - LIGHT.z) < 3.6 + n) return L.ROAD;
