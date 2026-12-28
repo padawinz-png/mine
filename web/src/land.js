@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Geo, buildGeo, M4 } from './props.js';
 import { L, EDGE, LAKE, POND, WATER, groundH, groundLayer, open, inField, inHut, inBarn, inCoop, onRoad, shore, PASTURE, RUN } from './world.js';
 import { trunk, tier, shade, backdrop } from './foliage.js';
-import { mountainMaterial } from './material.js';
+import { mountainMaterial, shared } from './material.js';
 import { squares } from './squares.js';
 import { fbm, ridge, ss, rng, n3 } from './noise.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), Y = V3(0, 1, 0);
@@ -11,14 +11,17 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z), Y = V3(0, 1, 0);
 // which surface lies where: red road, green gravel, blue leaves, black grass; four dots for each metre
 export function groundMap() {
   const size = 144, n = 576, d = new Uint8Array(n * n * 4); for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) { const l = groundLayer((i + .5) / n * size - size / 2, (k + .5) / n * size - size / 2), p = (k * n + i) * 4; d[p + 3] = 255; if (l === L.ROAD) d[p] = 255; if (l === L.GRAVEL) d[p + 1] = 255; if (l === L.FOREST) d[p + 2] = 255; }
+  { const r = 3, t = new Float32Array(n), go = (o, step, c) => { let s = 0; for (let i = -r; i <= r; i++) s += d[o + Math.max(0, Math.min(n - 1, i)) * step + c]; for (let i = 0; i < n; i++) { t[i] = s / (2 * r + 1); s += d[o + Math.min(n - 1, i + r + 1) * step + c] - d[o + Math.max(0, i - r) * step + c]; } for (let i = 0; i < n; i++) d[o + i * step + c] = t[i]; }; for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) { go(i * n * 4, 4, c); } for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) go(i * 4, n * 4, c); }      // soft borders
   const map = new THREE.DataTexture(d, n, n); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true; return { map, size };
 }
-export function buildGround(mat) {
+// the height of the ground on every metre, for the shaders
+export function heightMap() { const n = 145, d = new Float32Array(n * n); for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) d[k * n + i] = groundH(i - 72, k - 72); const h = new Uint16Array(d.length); d.forEach((v, i) => h[i] = THREE.DataUtils.toHalfFloat(v)); const t = new THREE.DataTexture(h, n, n, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.at = (x, z) => { x = Math.max(0, Math.min(n - 1.001, x + 72)); z = Math.max(0, Math.min(n - 1.001, z + 72)); const i = Math.floor(x), k = Math.floor(z), u = x - i, v = z - k; return (d[k * n + i] * (1 - u) + d[k * n + i + 1] * u) * (1 - v) + (d[k * n + n + i] * (1 - u) + d[k * n + n + i + 1] * u) * v; }; return t; }
+export function buildGround(mat, H) {
   const g = new THREE.Group(), R = rng(9), part = (step, lo, hi) => {
     const N = Math.round(hi / step), n = Math.round(lo / step), size = Math.ceil(2 * N / 4), G = [...Array(16)].map(() => new Geo());
     const J = (i, k) => { const x = i * step, z = k * step, e = Math.max(Math.abs(i), Math.abs(k)); let q = e <= n || e >= N ? 0 : step * .34; if (inField(x, z, .8)) q = 0; const X = x + n3(i * .77, 1, k * .77) * q, Z = z + n3(i * .77, 5, k * .77) * q; return V3(X, groundH(X, Z) - (n && e <= n ? .3 : 0), Z); };
     for (let i = -N; i < N; i++) for (let k = -N; k < N; k++) { if (i >= -n && i < n && k >= -n && k < n) continue; const a = J(i, k), b = J(i + 1, k), c = J(i + 1, k + 1), d = J(i, k + 1), q = G[Math.floor((i + N) / size) * 4 + Math.floor((k + N) / size)]; for (const T of [[a, d, c], [a, c, b]]) { const cx = (T[0].x + T[1].x + T[2].x) / 3, cz = (T[0].z + T[1].z + T[2].z) / 3, l = groundLayer(cx, cz); q.tri(T, l, T.map(v => [v.x * .36, v.z * .36]), 1, l === L.FOREST && inField(cx, cz) ? .80 + R() * .1 : .92 + R() * .16); } }
-    for (const q of G) if (q.p.length) { const m = new THREE.Mesh(q.build(), mat); m.receiveShadow = true; g.add(m); }
+    for (const q of G) if (q.p.length) { if (!lo) for (let i = 0; i < q.p.length; i += 3) { const x = q.p[i], z = q.p[i + 2], v = V3(H.at(x - 1, z) - H.at(x + 1, z), 2, H.at(x, z - 1) - H.at(x, z + 1)).normalize(); q.n[i] = v.x; q.n[i + 1] = v.y; q.n[i + 2] = v.z; } const m = new THREE.Mesh(q.build(), mat); m.receiveShadow = true; g.add(m); }
   };
   part(1, 0, 68); part(6, 66, 240);
   // the mountains around the valley: one smooth surface, painted by height and slope
@@ -30,12 +33,15 @@ export function buildGround(mat) {
 
 // the pond and the lake: rippling, see-through near the edge, and frozen in winter
 export function buildWater() {
-  const u = { t: { value: 0 }, sky: { value: new THREE.Color() }, deep: { value: new THREE.Color(0x1d4a55) }, sun: { value: V3(0, 1, 0) }, sunC: { value: new THREE.Color() }, ice: { value: 0 }, day: { value: 1 } }, g = new THREE.Group();
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 w; attribute float a; varying float k; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; k=a; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: `varying vec3 w; varying float k; uniform float t,ice,day; uniform vec3 sky,deep,sun,sunC;
-float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y);} float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-float s(vec2 p){ return n(p*1.3+vec2(t*.35,t*.2))+.5*n(p*3.1-vec2(t*.5,-t*.3)); }
-void main(){ vec2 p=w.xz; float e=.12,c=s(p); vec3 N=normalize(vec3((c-s(p+vec2(e,0.)))*.55,1.,(c-s(p+vec2(0.,e)))*.55)); vec3 V=normalize(cameraPosition-w); float f=pow(1.-max(dot(N,V),0.),3.)*.75+.12; vec3 H=normalize(V+sun); vec3 col=mix(deep*(.12+.9*day),sky,f)+sunC*pow(max(dot(N,H),0.),220.)*.5;
- vec3 I=vec3(.74,.84,.90)*(.10+.75*day)*(.9+.2*n(p*.9)+.12*smoothstep(.47,.5,n(p*2.3))); col=mix(col,I,ice); gl_FragColor=vec4(col,mix(smoothstep(0.,.30,k)*.86,.96,ice));
+  const u = { t: { value: 0 }, sky: { value: new THREE.Color() }, deep: { value: new THREE.Color(0x1c6478) }, tNoi: shared.tNoi, sun: { value: V3(0, 1, 0) }, sunC: { value: new THREE.Color() }, ice: { value: 0 }, day: { value: 1 } }, g = new THREE.Group();
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u, vertexShader: 'varying vec3 w; attribute float a; varying float k; void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; k=a; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: `varying vec3 w; varying float k; uniform float t,ice,day; uniform vec3 sky,deep,sun,sunC; uniform sampler2D tNoi;
+float s(vec2 p){ return texture2D(tNoi,p*.070+vec2(t*.010,t*.006)).r+.55*texture2D(tNoi,p*.17-vec2(t*.013,-t*.017)).g; }
+void main(){ vec2 p=w.xz; float e=.10,c=s(p); vec3 N=normalize(vec3((c-s(p+vec2(e,0.)))*1.5,1.,(c-s(p+vec2(0.,e)))*1.5)); vec3 V=normalize(cameraPosition-w); float f=pow(1.-max(dot(N,V),0.),3.)*.8+.05; vec3 H=normalize(V+sun);
+ float d=smoothstep(.02,.95,k),net=min(texture2D(tNoi,p*.115+N.xz*.05+t*vec2(.012,.007)).b,texture2D(tNoi,p*.092+.4-t*vec2(.009,.012)).b)*2.;
+ vec3 col=mix(vec3(.10,.42,.40),deep,d)*(.10+.95*day); col+=vec3(.55,.85,.72)*net*(1.-d*.8)*.42*day; col*=.82+.36*smoothstep(.55,1.05,c);
+ float cl=smoothstep(.48,.72,texture2D(tNoi,p*.016+N.xz*.06+t*.0022).r); col=mix(col,mix(sky,vec3(1.),cl*.6*day),clamp(f+cl*.10,0.,1.)); col+=sunC*(pow(max(dot(N,H),0.),260.)*.9+step(.93,texture2D(tNoi,floor(p*9.)/128.+floor(t*3.)*.137).a)*pow(max(dot(N,H),0.),24.)*.35);
+ float wv=k+.035*sin(t*1.1+c*9.)-.03, fo=smoothstep(.075,.03,wv)*.85+smoothstep(.022,.0,abs(wv-.16-.03*c))*.45*smoothstep(.45,.75,texture2D(tNoi,p*.21+t*.01).g); col=mix(col,vec3(.95,1.,.98)*(.12+.85*day),fo*.75);
+ float n=texture2D(tNoi,p*.06).r; vec3 I=vec3(.74,.84,.90)*(.10+.75*day)*(.86+.24*n+.16*smoothstep(.35,.6,texture2D(tNoi,p*.05).b)); col=mix(col,I,ice); gl_FragColor=vec4(col,mix(smoothstep(0.,.045,k)*mix(.62,.93,d)+fo*.2,.96,ice));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }` });
@@ -58,7 +64,7 @@ export class Trees {
     for (const s of squares(this.list, 24)) { const x = s.reduce((a, t) => a + t.x, 0) / s.length, z = s.reduce((a, t) => a + t.z, 0) / s.length, all = []; SPEC.forEach((_, sp) => { const l = s.filter(t => t.sp === sp); if (!l.length) return; const m = new THREE.InstancedMesh(V[sp].lod[2], mat, l.length); l.forEach((t, i) => { P.set(t.x, groundH(t.x, t.z) - .08, t.z); Q.setFromAxisAngle(Y, t.yaw); const k = t.H / 10; S.set(k * t.w, k, k * t.w); m.setMatrixAt(i, M.compose(P, Q, S)); }); m.customDepthMaterial = depth; m.castShadow = m.receiveShadow = true; m.sp = sp; m.computeBoundingSphere(); this.group.add(m); all.push(m); }); this.squares.push({ x, z, all, d: 2 }); }
   }
   // fuller trees close by, simple ones further away
-  detail(P, q) { for (const s of this.squares) { const d = Math.hypot(s.x - P.x, s.z - P.z), l = d < [0, 26, 34][q] ? 0 : d < [24, 44, 60][q] ? 1 : 2; if (l !== s.d) { s.d = l; for (const m of s.all) m.geometry = V[m.sp].lod[l]; } s.cast = d < 48; for (const m of s.all) m.castShadow = s.cast; } }
+  detail(P, q, near) { for (const s of this.squares) { const d = Math.hypot(s.x - P.x, s.z - P.z), l = d < [0, 26, 34][q] * near ? 0 : d < [24, 44, 60][q] * near ? 1 : 2; if (l !== s.d) { s.d = l; for (const m of s.all) m.geometry = V[m.sp].lod[l]; } s.cast = d < 48; for (const m of s.all) m.castShadow = s.cast; } }
   shade(on) { for (const s of this.squares) if (s.cast) for (const m of s.all) m.geometry = on ? V[m.sp].shade : V[m.sp].lod[s.d]; }
   push(p, rad) { const [a, b] = [Math.floor(p.x / 5), Math.floor(p.z / 5)]; for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) for (const t of this.cells.get((a + i) + ',' + (b + k)) || []) { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || .01, r = t.r + rad; if (d < r) { p.x += dx / d * (r - d); p.z += dz / d * (r - d); } } }
 }
@@ -68,14 +74,11 @@ export function buildPlants(mat, matGrass, leafy, trees) {
   const g = new THREE.Group(), R = rng(77), P = V3(), Q = new THREE.Quaternion(), S = V3(), M = new THREE.Matrix4(), bare = (x, z) => groundLayer(x, z) !== L.GRASS || inField(x, z, .3) || inHut(x, z, .6) || inBarn(x, z, .6) || inCoop(x, z, .6) || onRoad(x, z, .4) || shore(x, z) < .6;
   const put = (geo, m_, max, gen, shadow) => { const all = []; for (let t = 0; t < max * 14 && all.length < max; t++) { const q = gen(); if (!q) continue; P.set(q.x, groundH(q.x, q.z) - (q.d || .02), q.z); Q.setFromAxisAngle(Y, R() * 6.283); S.set(q.s * (.85 + R() * .3), q.s, q.s * (.85 + R() * .3)); all.push({ x: q.x, z: q.z, m: M.compose(P, Q, S).clone() }); }
     return squares(all, 30).map(l => { const m = new THREE.InstancedMesh(geo, m_, l.length); l.forEach((q, i) => m.setMatrixAt(i, q.m)); m.userData.full = l.length; m.castShadow = !!shadow; m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); return m; }); };
-  const spot = (r, s) => () => { const x = (R() - .5) * 2 * r + (r < 70 ? 8 : 0), z = (R() - .5) * (r < 70 ? 1.1 : 2) * r; return bare(x, z) ? null : { x, z, s: s * (.6 + R() * .8) }; };
-  const grass = [...put(tuft(L.GRASS, 2), matGrass, 2600, spot(62, .30)), ...put(tuft(L.STRAW, 1), matGrass, 500, spot(62, .26)), ...put(tuft(L.GRASS, 5), matGrass, 1200, spot(90, .42))];
-  const daisy = new Geo(); for (let i = 0; i < 5; i++) { const a = i * 2.4, x = Math.cos(a) * .22, z = Math.sin(a) * .22, h = .5 + .2 * (i % 2); daisy.strip([V3(x, 0, z), V3(x, h, z)], .012, L.GRASS, V3(1, 0, 0), 1); daisy.strip([V3(x - .07, h, z), V3(x, h + .01, z), V3(x + .07, h, z)], .05, i % 2 ? L.SNOW : L.STRAW, V3(0, 0, 1), 1.6); daisy.strip([V3(x + .07, h, z), V3(x, h + .01, z), V3(x - .07, h, z)], .05, i % 2 ? L.SNOW : L.STRAW, V3(0, 0, 1), 1.6); }
-  const flowers = put(daisy.build(), matGrass, 420, spot(60, .42)); const rock = new Geo(); rock.add(new THREE.DodecahedronGeometry(1, 0), M4(0, .2, 0, 0, 0, 0, 1, .7, .85), L.ROCK, .5, { R, jit: .35, vary: .25 });
+  const rock = new Geo(); rock.add(new THREE.DodecahedronGeometry(1, 0), M4(0, .2, 0, 0, 0, 0, 1, .7, .85), L.ROCK, .5, { R, jit: .35, vary: .25 });
   put(rock.build(), mat, 80, () => { const x = (R() - .5) * 180, z = (R() - .5) * 180; return open(x, z, 0) && !(shore(x, z) > .1 && shore(x, z) < 1.5) || shore(x, z) < 0 ? null : { x, z, s: .15 + R() ** 3 * .8, d: .1 }; }, true);
-  const reed = put(tuft(L.PINE, 9), matGrass, 130, () => { const a = R() * 6.283, x = LAKE.x + Math.cos(a) * LAKE.rx * 1.02, z = LAKE.z + Math.sin(a) * LAKE.rz * 1.02, d = shore(x, z); return d < -.5 || d > .7 || Math.sin(a * 3) < 0 ? null : { x, z, s: .9 + R() * .5 }; }); grass.push(...reed);
+  put(tuft(L.PINE, 9), matGrass, 130, () => { const a = R() * 6.283, x = LAKE.x + Math.cos(a) * LAKE.rx * 1.02, z = LAKE.z + Math.sin(a) * LAKE.rz * 1.02, d = shore(x, z); return d < -.5 || d > .7 || Math.sin(a * 3) < 0 ? null : { x, z, s: .9 + R() * .5 }; }); 
   { const G = backdrop(); put(buildGeo(G.p, G.n, G.u, G.d), leafy, 1300, () => { const a = R() * 6.283, r = EDGE + 8 + 85 * R(), x = Math.cos(a) * r, z = Math.sin(a) * r; return fbm(x / 30, 5, z / 30, 2) < -.16 ? null : { x, z, s: 9 + R() * 6, d: .3 }; }); }
-  return { group: g, grass, flowers };
+  return { group: g };
 }
 
 // rain and snow around the camera
