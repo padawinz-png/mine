@@ -45,6 +45,16 @@ def scatter(n,seed,shape,base,colors,wmin,wmax,lmin,lmax,flat=0.):
                 dc.polygon(up,fill=f(1.08));dc.polygon(dn,fill=f(.84));dh.polygon(up,fill=int(60+170*k));dh.polygon(dn,fill=int(45+165*k))
     return np.asarray(c)/255.,np.asarray(h)/255.
 leaf=lambda l,w,b:[(-l/2,0),(-l*.22,w*.42),(l*.08,w*.5),(l*.34,w*.26),(l/2,0)]
+def strands(n,seed,base,colors,wmin,wmax,lmin,lmax,lean):
+    """Straw or fur: n thin strands that run down the tile, each leaning a little."""
+    r=np.random.default_rng(seed);c=Image.new('RGB',(N,N),base);h=Image.new('L',(N,N),0);dc,dh=ImageDraw.Draw(c),ImageDraw.Draw(h);P=np.array([rgb(q) for q in colors])
+    for i in range(n):
+        x,y=r.random(2)*N;l=r.uniform(lmin,lmax);w=r.uniform(wmin,wmax);k=i/n;d=r.normal(0,lean)*l;q=P[r.integers(len(P))]*(.55+.5*k)*r.uniform(.82,1.14)
+        for ox in (-N,0,N):
+            for oy in (-N,0,N):
+                X,Y=x+ox,y+oy
+                if -40<X<N+40 and -l<Y<N: dc.polygon([(X-w/2,Y),(X+w/2,Y),(X+d+w*.3,Y+l),(X+d-w*.3,Y+l)],fill=tuple(int(min(1,max(0,e))*255) for e in q));dh.line([(X,Y),(X+d,Y+l)],fill=int(50+190*k),width=max(1,round(w)))
+    return np.asarray(c)/255.,np.asarray(h)/255.
 needle=lambda l,w,b:[(-l/2,0),(-l/4,w/2+b*.6),(l/4,w/2+b*.6),(l/2,0)]
 L=[]
 def add(name,c,h,k,rough): L.append((name,np.clip(c,0,1),nrm(h,k),np.clip(np.broadcast_to(rough,h.shape),0,1),h))
@@ -89,8 +99,8 @@ c=ramp(.42+.65*g+.35*(r-.5)+.25*fbm(8,2,4,93),'4e3a26','80603d','a88356','c9a873
 # 10 steel with rust
 s=fbm(12,60,4,101,.6);n=fbm(5,5,8,102,.68);pit=fbm(40,40,3,104);ru=ss(.16,.34,n);c=ramp(.55+.22*s+.45*n+.12*pit,'4c4d4f','77797b','9d9fa0','c3c4c4')
 add('steel',c*(1-ru[...,None])+ru[...,None]*ramp(.5+fbm(20,20,5,103),'2e1a10','5d331c','8a5530'),s*.06+n*.45+pit*.12+ru*.12,4,(.36+.10*n)*(1-ru)+.85*ru)
-# 11 leather
-e,_,o,_=cells(1500,111,.01);n=fbm(4,4,7,112,.6);add('leather',ramp(.45+.7*n+.15*(o-.5),'2e1d10','573820','80552f','9d7143')*(.7+.3*ss(0,.008,e))[...,None],ss(0,.012,e)*.35+n*.7,5,.62+.15*n)
+# 11 fur, light, in the colour that the model gives it
+c,h=strands(9000,111,'#8a8680',['e8e4dc','f6f3ee','d8d3ca','fffdf8'],1.4,2.8,26,60,.16);n=fbm(5,3,5,112,.6);add('fur',(.35+.65*c)*(.94+.30*n)[...,None],h*.5+n*.5,3,.92)
 # 12 red plaid flannel
 w=np.sin(xx*2*np.pi*64)*np.sin(yy*2*np.pi*64);s1=((xx*4)%1<.5).astype(float);s2=((yy*4)%1<.5).astype(float);n=fbm(4,4,7,121,.6);tw=((xx*128+yy*128)%1<.5)
 m=np.clip((s1+s2)/2+.10*np.where(tw,1,-1)*(s1!=s2),0,1);ln=np.maximum((abs((xx*4)%1-.25)<.02),(abs((yy*4)%1-.25)<.02))
@@ -116,18 +126,32 @@ def grey(t,lo=.45,hi=1.): return (lo+(hi-lo)*np.clip(t,0,1))[...,None]*np.array(
 a=np.sin(2*np.pi*48*(xx+yy));b=np.sin(2*np.pi*48*(xx-yy));h=np.clip(a*b,0,1);n=fbm(5,5,5,351);add('gmesh',grey(.72-.45*h+.15*n),-h*.5+n*.1,5,.80)
 f=fbm(100,100,2,371);n=fbm(4,4,5,372);rub=(grey(.72+.25*n+.08*f,.5),f*.05+n*.12,3,.48+.08*n);add('grubber',*rub)
 e,_,o,_=cells(5200,301,.006);n=fbm(4,4,7,302,.6);add('gleather',grey(.62+.34*n+.10*(o-.5)),ss(0,.006,e)*.10+n*.45,4,.58+.12*n)
-add('gorange',rub[0]*np.array([1.,.56,.17]),*rub[1:])
+# 23 thatch: long straws that run down the roof
+c,h=strands(7000,231,'#4a3818',['b8934e','cda862','a37f40','dcbc7a','8f6e38','c49c58'],1.6,3.2,60,150,.05);n=fbm(6,2,6,232,.6);add('thatch',c*(.96+.55*n)[...,None],h*.6+n*.6,5,.96)
 # 24 oak bark: grey, deep crossing furrows
 X=xx*9+.7*fbm(4,3,5,241);Y=yy*4+.9*fbm(5,3,4,242);fu=abs(np.sin(np.pi*(X+.5*np.sin(np.pi*2*Y))))*abs(np.sin(np.pi*(X-.5*np.sin(np.pi*2*Y+1.3))));fu=ss(.0,.62,fu);g=fbm(34,10,5,243,.65)
 c=ramp(.36+.55*g+.42*fu,'26241f','55524a','7d786c','a19b8c')*(.56+.44*fu)[...,None];mo=ss(.10,.38,fbm(3,3,5,244))*.35;c=c*(1-mo[...,None])+mo[...,None]*c*np.array([.80,1.12,.62]);add('obark',c,fu*.9+g*.3,9,.95)
 # 25 larch bark: red brown scales
 e,_,o,_=cells(170,251,.05,.55);g=fbm(26,8,5,252,.62);p=ss(.004,.035,e);c=ramp(.48+.5*g+.30*(o-.4),'4a2a1c','85503a','a8745a','c79b80')*(.45+.55*p)[...,None];add('lbark',c,p*.6+o*.35+g*.3,7,.92)
-# 26, 27 oak and larch wood: the same grain as fresh wood in other colours
-W_=L[2];TINT={'owood':(.66,.55,.45),'lwood':(.93,.73,.60)}
-for q in ('owood','lwood'): L.append((q,np.clip(W_[1]*np.array(TINT[q]),0,1),W_[2],W_[3],W_[4]))
-# 28 oak leaves, 29 larch needles in autumn gold
+# 26 oak wood: the same grain as fresh wood in another colour
+W_=L[2];TINT={'owood':(.66,.55,.45)}
+for q in TINT: L.append((q,np.clip(W_[1]*np.array(TINT[q]),0,1),W_[2],W_[3],W_[4]))
+# 27 field stones laid in rows, with light mortar between them
+def masonry(seed,edges=(0,.13,.24,.38,.50,.62,.76,.87,1)):
+    r=np.random.default_rng(seed);X=(xx+.010*fbm(7,7,4,seed+1))%1;Y=(yy+.012*fbm(6,6,4,seed+2))%1;H=np.zeros((N,N));I=np.zeros((N,N));e=np.array(edges);k=0
+    for a,b in zip(e[:-1],e[1:]):
+        n=r.integers(5,8);W=r.uniform(.7,1.5,n);W=np.cumsum(W/W.sum());o=r.random()
+        for i in range(n):
+            u0=W[i-1] if i else 0;w=W[i]-u0;cx=(o+u0+w/2)%1;dx=abs((X-cx+.5)%1-.5)-w/2;dy=abs(Y-(a+b)/2)-(b-a)/2;R_=r.uniform(.022,.040);g=.007
+            qx,qy=dx+g+R_,dy+g+R_;d=np.hypot(np.maximum(qx,0),np.maximum(qy,0))+np.minimum(np.maximum(qx,qy),0)-R_;m=ss(.0025,-.0005,d);k+=1
+            H=np.where(m>H*0+.001,np.maximum(H,m*(.45+.55*ss(0,-.030,d))),H);I=np.where(d<.003,k,I)
+    t=np.random.default_rng(seed+7).random((200,2));return H,t[I.astype(int),0],t[I.astype(int),1]
+H,o,o2=masonry(271);g=fbm(9,9,6,275,.65);g2=fbm(40,40,3,276);st=ss(.001,.20,H);c=ramp(.12+.72*o+.45*g+.15*g2,'7d7468','a09584','bdb19b','d6cbb5');w=ss(.55,.95,o2)[...,None];c=c*(1-w)+w*c*np.array([1.06,.96,.84]);c*=(.80+.24*H)[...,None]
+c=c*st[...,None]+(1-st[...,None])*ramp(.5+.6*g,'8f8574','b3a893','c8bda6')*(.80);add('masonry',c,H*.9+g*.22+g2*.05,6,.93)
+# 28 oak leaves
 c,h=scatter(1500,281,leaf,'#141d08',['31511a','3f6322','4c7428','2a4717','5b7f30'],15,24,28,44);add('oleaf',c*(.9+.35*fbm(5,5,4,285))[...,None],h,5,.75)
-c,h=scatter(5200,291,needle,'#3a2a08',['b98a1e','d6a52c','e3bb48','a3761a','c9962a'],2.4,3.8,20,40,1);add('lneedle',c*(.85+.5*fbm(4,4,5,292))[...,None],h,5,.95)
+# 29 lime plaster, a little uneven from the trowel
+n=fbm(4,4,6,291,.55);t=fbm(14,6,4,292,.6);add('plaster',ramp(.62+.35*n+.22*t,'d9d2c4','ece6da','f8f4ea'),n*.5+t*.35,3,.95)
 # 30 tilled soil: dark crumbs
 e,_,o,d=cells(1500,301,.02);n=fbm(5,5,6,303,.6);cl=ss(0,.016,e);c=ramp(.40+.55*n+.35*(o-.5)+.2*fbm(60,60,2,304),'2c1c12','4d3220','6b4a30','87644a')*(.45+.55*cl)[...,None];add('soil',c,cl*.5+o*.35+n*.5,7,.95)
 # 31 dirt road: packed gravel with small stones

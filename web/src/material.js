@@ -58,7 +58,7 @@ uniform sampler2DArray tAlb,tNrm; uniform float uFull,uCave,uDay,uSeason,uSnow; 
  if(uSnow>0.&&lay!=36.&&(lay<31.5||lay>39.5)){ float up=(normalize(vNormal)*mat3(viewMatrix)).y; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.71,.80)*(.80+.35*texture(tAlb,vec3(vAuv,5.)).g),uSnow*smoothstep(.35,.75,up)*smoothstep(.62,.85,vDat.y)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>`)
       .replace('#include <aomap_fragment>', `float occ=mix(uCave+(1.-uCave)*vDat.y*vDat.y*(1.6-.6*vDat.y),1.,uFull);
- reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.||lay==29.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
+ reflectedLight.indirectDiffuse*=occ; reflectedLight.indirectSpecular*=occ; reflectedLight.indirectDiffuse+=uDay*diffuseColor.rgb*((lay==13.||lay==16.||lay==28.)?.26:.11); reflectedLight.indirectDiffuse+=uFull*diffuseColor.rgb*.35;`);
     if (ground) {      // the surface comes from a map (see groundMap), so that paths and shores have soft, natural edges
       s.uniforms.tMap = { value: ground.map }; const G = (n, l) => ` if(gw.${n}>.004){ vec3 a=textureGrad(tAlb,vec3(vAuv,${l}.),gx,gy).rgb; float h=gw.${n}*(.55+dot(a,vec3(.6))); gs+=h; tA+=a*h; tN+=textureGrad(tNrm,vec3(vAuv,${l}.),gx,gy).rgb*h; if(h>gb){ gb=h; lay=${l}.; } }`;
       s.vertexShader = swap(swap(s.vertexShader, ['varying vec2 vAuv;', 'varying vec2 vAuv,vGr;']), ['vAuv=auv;', `vAuv=auv; vGr=position.xz/${ground.size.toFixed(1)}+.5;`]);

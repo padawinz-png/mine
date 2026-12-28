@@ -1,6 +1,6 @@
 // The shape of the valley and where everything is. x goes east, z goes south; one unit is a metre.
 import { fbm, ss } from './noise.js';
-export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, LEATHER: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19, GMESH: 20, GRUBBER: 21, GLEATHER: 22, GORANGE: 23, OBARK: 24, LBARK: 25, OWOOD: 26, LWOOD: 27, OLEAF: 28, LNEEDLE: 29, SOIL: 30, ROAD: 31 };
+export const L = { ROCK: 0, BARK: 1, WOOD: 2, BIRCH: 3, GRASS: 4, SNOW: 5, GRAVEL: 6, RINGS: 7, TIMBER: 8, PLANKS: 9, STEEL: 10, FUR: 11, CLOTH: 12, PINE: 13, HANDLE: 14, STRAW: 15, LEAVES: 16, FOREST: 17, SHINGLE: 18, BLADE: 19, GMESH: 20, GRUBBER: 21, GLEATHER: 22, THATCH: 23, OBARK: 24, LBARK: 25, OWOOD: 26, MASONRY: 27, OLEAF: 28, PLASTER: 29, SOIL: 30, ROAD: 31 };
 export const EDGE = 92;
 export const FIELD = { x: -40, z: -8, w: 22, h: 14 };                                    // its north-west corner, and tiles of one metre
 export const HUT = { x: -10.6, z: -16, w: 7.8, d: 5.8, floor: .25, wing: .9, deep: 1.25, door: -.1, fence: 5.9 };      // the farmhouse. Its kitchen reaches `deep` further south, from x = `wing` on. wing, door and fence count from its middle

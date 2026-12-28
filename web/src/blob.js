@@ -1,0 +1,22 @@
+// Soft bodies: shapes that flow into each other, for animals. A body is a list of tapered rods with round ends, [x0, y0, z0, x1, y1, z1, r0, r1].
+// Their surface is found on a grid (surface nets) and moved exactly onto the shape. down: the hair hangs down instead of lying back. Fur is a texture, plus a slightly tufted surface.
+import * as THREE from 'three';
+import { V3 } from './kit.js';
+import { L } from './world.js';
+export const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hex = c => { if (Array.isArray(c)) return c; const q = new THREE.Color(c); return [q.r, q.g, q.b]; };
+// mixed(t, [a, b]) goes from a to b by t; mixed(1, [a, b, u]) goes from a to b by u
+export const mixed = (t, [a, b, u = t]) => { const p = hex(a), q = hex(b); return p.map((v, i) => v + (q[i] - v) * u); };
+
+export function blob(K, rods, k, cell, paint, tuft = 0, down = false) {
+  const R = rods.map(([a, b, c, d, e, f, r0, r1]) => { const x = d - a, y = e - b, z = f - c; return [a, b, c, x, y, z, r0, r1, 1 / (x * x + y * y + z * z || 1)]; });
+  const dist = (x, y, z) => { let s = 1e9; for (const [a, b, c, dx, dy, dz, r0, r1, i] of R) { const px = x - a, py = y - b, pz = z - c, t = Math.max(0, Math.min(1, (px * dx + py * dy + pz * dz) * i)), d = Math.hypot(px - dx * t, py - dy * t, pz - dz * t) - r0 - (r1 - r0) * t, h = Math.max(k - Math.abs(s - d), 0) / k; s = Math.min(s, d) - h * h * k * .25; } return s; };
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const q of rods) for (let i = 0; i < 6; i++) { const r = Math.max(q[6], q[7]) + k * .3 + cell * 1.5; lo[i % 3] = Math.min(lo[i % 3], q[i] - r); hi[i % 3] = Math.max(hi[i % 3], q[i] + r); }
+  const n = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 1), at = (i, j, l) => i + n[0] * (j + n[1] * l), F = new Float32Array(n[0] * n[1] * n[2]); for (let l = 0; l < n[2]; l++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[at(i, j, l)] = dist(lo[0] + i * cell, lo[1] + j * cell, lo[2] + l * cell);
+  const id = new Map(), P = [], N = [], C = [], O = [], grad = p => { const e = cell * .3; return V3(dist(p.x + e, p.y, p.z) - dist(p.x - e, p.y, p.z), dist(p.x, p.y + e, p.z) - dist(p.x, p.y - e, p.z), dist(p.x, p.y, p.z + e) - dist(p.x, p.y, p.z - e)).normalize(); };
+  const vert = (i, j, l) => { const key = at(i, j, l); if (id.has(key)) return id.get(key); let x = 0, y = 0, z = 0, m = 0; for (let a = 0; a < 3; a++) for (let u = 0; u < 2; u++) for (let v = 0; v < 2; v++) { const p = a === 0 ? [0, u, v] : a === 1 ? [u, 0, v] : [u, v, 0], q = [...p]; q[a] = 1; const f = F[at(i + p[0], j + p[1], l + p[2])], g = F[at(i + q[0], j + q[1], l + q[2])]; if (f < 0 === g < 0) continue; const t = f / (f - g); x += p[0] + (q[0] - p[0]) * t; y += p[1] + (q[1] - p[1]) * t; z += p[2] + (q[2] - p[2]) * t; m++; }
+    const p = V3(lo[0] + (i + x / m) * cell, lo[1] + (j + y / m) * cell, lo[2] + (l + z / m) * cell); for (let s = 0; s < 2; s++) p.addScaledVector(grad(p), -dist(p.x, p.y, p.z)); const g = grad(p); C.push(paint(p.x, p.y, p.z)); O.push(Math.max(.62, Math.min(1, .5 + 26 * dist(p.x + g.x * .03, p.y + g.y * .03, p.z + g.z * .03) * .65)) * (.86 + .14 * g.y)); if (tuft) { const w = Math.sin(p.x * 61 + p.z * 23) * Math.sin(p.y * 57 - p.z * 41 + 2); p.addScaledVector(g, tuft * .35 * w * Math.abs(w)); C[C.length - 1] = C[C.length - 1].map(c => c * (1 + .10 * w)); } P.push(p); N.push(g); id.set(key, P.length - 1); return P.length - 1; };
+  for (let l = 1; l < n[2] - 1; l++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) { const f = F[at(i, j, l)] < 0; for (let a = 0; a < 3; a++) { const o = [i, j, l]; o[a]++; if (F[at(...o)] < 0 === f) continue; const b = (a + 1) % 3, c = (a + 2) % 3, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => { const p = [i, j, l]; p[b] -= u; p[c] -= v; return vert(...p); }), g = V3(); for (const e of q) g.add(N[e]); const front = down || Math.abs(g.z) > 1.35 * Math.max(Math.abs(g.x), Math.abs(g.y)), top = Math.abs(g.y) > Math.abs(g.x); K.quad(q.map(e => P[e]), q.map(e => N[e]), q.map(e => front ? [(Math.abs(g.z) > Math.abs(g.x) ? P[e].x : P[e].z) * 4, P[e].y * 4] : [(top ? P[e].x : P[e].y) * 4, (P[e].z + P[e].y * .3) * 4]), q.map(e => C[e].map(v => v * O[e] * 1.12)), L.FUR); } }
+  // where a line from o along d meets the body
+  return (o, d) => { const p = o.clone(), v = d.clone().normalize(); for (let i = 0; i < 40; i++) p.addScaledVector(v, dist(p.x, p.y, p.z)); return p; };
+}

@@ -26,7 +26,7 @@ A 3D farm game for Android, inspired by the classic farm games of the late ninet
 - `web/src/ui.js` the bar, messages, conversations, shops, farm book and new-day card
 - `web/src/world.js` where everything is and the shape of the ground
 - `web/src/land.js` ground, water, forest, grass, rain and snow
-- `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it
+- `web/src/buildings.js` barn, coop, fences, village; `web/src/house.js` the farmhouse, a small stone cottage, with everything inside it; `web/src/thatch.js` its roof; `web/src/blob.js` soft bodies with fur, for the dog
 - `web/src/field.js` soil, plants and debris in the field
 - `web/src/kit.js` the model builder; `web/src/models.js` crops, goods, tools and animals; `web/src/people.js` the farmer and villagers
 - `web/src/herd.js` how animals move; `web/src/folk.js` how villagers move
