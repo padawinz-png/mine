@@ -1,8 +1,8 @@
 {
- "code": 35,
- "name": "8.0",
- "file": "Mine-8.0.apk",
- "size": 9245443,
- "sha256": "e601ea73418f0f9796eea28957aaf25b9df78ff3d9db94ce3b0f7ba07726ac47",
- "notes": "Much better models: people, animals, houses, props, tools, crops and ground."
+ "code": 36,
+ "name": "8.1",
+ "file": "Mine-8.1.apk",
+ "size": 8868367,
+ "sha256": "0e35d1083f81e9961b6d98a35e4c8a2b31e9d547e1335ed9dc386237737bf927",
+ "notes": "All hand tools rebuilt: bigger, forged metal, carved handles, and a look of their own at every level. New hands in first person. Sharper item pictures."
 }
