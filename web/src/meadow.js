@@ -2,14 +2,15 @@
 import * as THREE from 'three';
 import { shared } from './material.js';
 import { takeSun, MEADOW } from './light.js';
+import { MAP, HALF } from './world.js';
 import { rng } from './noise.js';
 const PI = Math.PI;
 
 const PLACE = `attribute vec4 at; uniform vec2 uC; uniform vec3 uMe; uniform float uW,uTime; uniform sampler2D tMap,tHgt; varying vec3 vCol;
 vec2 spot(){ return mod(at.xy*uW-uC+uW*.5,uW)-uW*.5+uC; }
 float edge(vec2 w){ vec2 e=abs(w-uC)/uW; return smoothstep(.5,.40,max(e.x,e.y)); }
-float grassy(vec2 w){ vec3 m=texture2D(tMap,w/144.+.5).rgb; return max(abs(w.x),abs(w.y))>70.?0.:1.-m.r-m.g-m.b; }
-float high(vec2 w){ return texture2D(tHgt,(w+72.)/145.+.5/145.).r; }
+float grassy(vec2 w){ vec3 m=texture2D(tMap,w/${MAP}.+.5).rgb; return max(abs(w.x),abs(w.y))>${HALF - 2}.?0.:1.-m.r-m.g-m.b; }
+float high(vec2 w){ return texture2D(tHgt,(w+${HALF}.)/${MAP + 1}.+.5/${MAP + 1}.).r; }
 vec2 gust(vec2 w){ float g=texture2D(tNoi,w*.020-uTime*vec2(.030,.018)).r; return vec2(1.,.55)*(smoothstep(.35,.85,g)*.55+.06*sin(uTime*2.3+w.x*1.7+w.y*1.1)); }
 vec2 part(vec2 w){ vec2 d=w-uMe.xz; float l=length(d)+.001; return d/l*smoothstep(.62,.12,l)*step(abs(high(w)-uMe.y),.6); }`;
 

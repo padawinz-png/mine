@@ -13,6 +13,14 @@ export const LOOKS = {
   pia: { skin: 0xf2c29a, hair: 0x3a2018, style: 'bob', top: 0xf4efe6, apron: 0xe08aa0, skirt: 0x8a3a52, legs: 0xf2c29a, boots: 0x6a3428, hat: 'cook', lady: true },
   juno: { skin: 0xb87a52, hair: 0x1f1a1a, style: 'short', top: 0xe0a030, bib: 0x6a5a48, legs: 0x6a5a48, boots: 0x3a2a20, hat: 'cap', beard: 0x1f1a1a },
   alder: { skin: 0xf0c4a4, hair: 0xe8e6e2, style: 'sides', top: 0x3f4a78, legs: 0x4a4650, boots: 0x201a18, hat: 'top', beard: 0xe8e6e2, coat: true, wide: 1.1 },
+  wren: { skin: 0xf0c8a8, hair: 0x2e2622, style: 'bob', top: 0xf2f0ea, coat: true, legs: 0x4f6f7a, boots: 0x3a3230, glasses: true, lady: true, eyes: 0x4a7a8a },
+  ivo: { skin: 0xe6a880, hair: 0x7a4a24, style: 'sides', top: 0xb8503c, apron: 0xf0e8d8, legs: 0x4a3c34, boots: 0x2a2220, beard: 0x7a4a24, wide: 1.24 },
+  nell: { skin: 0xd8a078, hair: 0x9a4420, style: 'bun', top: 0x5a5a8a, skirt: 0x3f4468, legs: 0x3a3a48, boots: 0x3a2a28, scarf: 0xe0b050, glasses: true, lady: true },
+  maud: { skin: 0xeab896, hair: 0xece8e2, style: 'bun', top: 0xb87a9a, apron: 0xf4ecdc, skirt: 0x6a4a6a, legs: 0x5a4a5a, boots: 0x3a2a28, wide: 1.14, lady: true, glasses: true },
+  fenn: { skin: 0xc88e66, hair: 0x3a3028, style: 'short', top: 0x2f5f7a, bib: 0xd8a02a, legs: 0xd8a02a, boots: 0x2f3a3a, hat: 'cap', beard: 0x3a3028 },
+  silas: { skin: 0xd8a482, hair: 0xb8b2a8, style: 'sides', top: 0x8a3a30, bib: 0x5a4c40, legs: 0x5a4c40, boots: 0x2a2220, hat: 'cap', beard: 0xb8b2a8, wide: 1.08 },
+  pip: { skin: 0xf2bc94, hair: 0xd89a3a, style: 'short', top: 0x4f9a5a, bib: 0x3f5a8a, legs: 0x3f5a8a, boots: 0xb8402c, scarf: 0xe85a4a },
+  zuri: { skin: 0x7a4a30, hair: 0x1c1412, style: 'tail', top: 0xe0912c, skirt: 0x7a2f5a, legs: 0x7a4a30, boots: 0x5a3220, scarf: 0x3f9a9a, lady: true },
 };
 const HIP = .70, SH = 1.06, NECK = 1.13, THIGH = .33, SHIN = .33, ARM = .23, FORE = .22, HX = .205;
 // a piece of cloth that lies on a body. on: where a line meets the body (see blob). at(u, v) gives [x, y, side], side: 1 the front, -1 the back
@@ -69,12 +77,13 @@ export class Doll {
   }
   // act: 'swing' over the head, 'sweep' from the side, 'pour', 'pick', 'cast', 'faint', 'wave', 'joy'
   play(act, dur, hit, f) { this.act = act; this.at = 0; this.dur = dur; this.hitAt = hit; this.onHit = f; }
-  update(dt, v, { carry = false, look = null, charge = 0, held = false, rod = false } = {}) {
+  update(dt, v, { carry = false, look = null, charge = 0, held = false, rod = false, ride = false } = {}) {
     this.t += dt; this.m += (cl(v / 1.2) - this.m) * Math.min(1, dt * 9); const m = this.m, run = cl((v - 2.2) / 1.6), rate = lerp(1.65, 2.5, run); if (v > .05) this.phase += dt * rate * PI * cl(v / 1.2, .5, 1); const p = this.phase, s = Math.sin(p), c = Math.cos(p), t = this.t, amp = lerp(.55, .85, run) * m;
     this.root.position.y = Math.abs(c) * .035 * m - .012 * m; this.up.rotation.set(.05 * m + .10 * run, .10 * s * m, 0); this.up.scale.y = 1 + .008 * Math.sin(t * 1.9) * (1 - m); const L_ = this.legs;
     [s, -s].forEach((q, i) => { L_[i].t.rotation.x = -q * amp; L_[i].s.rotation.x = cl(-(i ? -c : c) * 1.0, 0, 1) * lerp(.75, 1.35, run) * m + .05; });
     const A = this.arms; this.carry += ((carry ? 1 : 0) - this.carry) * Math.min(1, dt * 10); A.forEach((a, i) => { const q = (i ? s : -s) * amp * .85; a.a.rotation.set(q, 0, a.s * (.17 + .04 * Math.sin(t * 1.6))); a.f.rotation.set(-.22 - .5 * run * m - Math.max(0, -q) * .4, 0, 0); if (this.carry > .01) { a.a.rotation.x = lerp(a.a.rotation.x, -.78, this.carry); a.a.rotation.z = lerp(a.a.rotation.z, a.s * -.10, this.carry); a.f.rotation.x = lerp(a.f.rotation.x, -.95, this.carry); } });
     if (held && !this.act) { A[0].f.rotation.x -= .45; } if (rod) { A[0].a.rotation.x = -.75; A[0].f.rotation.x = -.75; A[1].a.rotation.set(-.6, 0, -.35); A[1].f.rotation.x = -1.1; } if (charge) { A[0].a.rotation.x = -2.2 - .1 * charge; A[0].f.rotation.x = -.7; A[1].a.rotation.set(-2.0, 0, -.35); A[1].f.rotation.x = -.9; this.root.position.x = Math.sin(t * 50) * .004 * charge; } else this.root.position.x = 0;
+    this.root.rotation.z = 0; if (ride) { L_.forEach((l, i) => { l.t.rotation.set(-1.15, 0, (i ? 1 : -1) * .62); l.s.rotation.x = 1.05; }); for (const a of A) { a.a.rotation.set(-.75, 0, a.s * -.12); a.f.rotation.x = -.55; } this.root.position.y = 0; this.up.rotation.set(.06 + .05 * Math.min(1, v / 5), 0, 0); } else L_.forEach(l => l.t.rotation.z = 0);
     if (this.act) {
       this.at += dt; const q = Math.min(1, this.at / this.dur), h = this.hitAt; if (this.onHit && q >= h) { const f = this.onHit; this.onHit = null; f(); } const wind = q < h * .55 ? ease(q / (h * .55)) : 1, down = q < h * .55 ? 0 : cl((q - h * .55) / (h * .45)) ** 2, back = q > .72 ? ease((q - .72) / .28) : 0, mix = (r, a) => lerp(r, a, 1 - back);
       if (this.act === 'swing') { const a = lerp(lerp(0, -2.55, wind), -.75, down); A[0].a.rotation.x = mix(0, a); A[0].a.rotation.z = mix(-.17, -.05); A[1].a.rotation.set(mix(0, a + .1), 0, mix(.17, -.30)); A[0].f.rotation.x = A[1].f.rotation.x = mix(-.2, lerp(-.8 * wind, -.25, down)); this.up.rotation.x = mix(0, lerp(-.16 * wind, .50, down)); this.root.position.y -= mix(0, .05 * down); }
