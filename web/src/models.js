@@ -1,5 +1,6 @@
 // The models of crops, goods, tools, things lying in the field, and animals.
 import * as THREE from 'three';
+import { lump as boulder } from './rocks.js';
 import { Kit, V3, M4, PAINT, CHROME, GLOW } from './kit.js';
 import { L } from './world.js';
 import { blob, mixed, smooth } from './blob.js';
@@ -54,7 +55,7 @@ export function debris(o) {
   if (o === 'dead') for (let i = 0; i < 9; i++) K.leaf(V3((R() - .5) * .15, .03, (R() - .5) * .15), dir(i * 2.4, .9), .28, .06, 0x7a5a32, { color2: 0xa8854e, droop: .8 });
   if (o === 'sprinkler') { K.at(M4(0, 0, 0, 0, .4, 0, 1.7)); GOODS.sprinkler(K); K.at(null); }
   if (o === 'stone') { for (const [x, z, s] of [[0, 0, .17], [.19, .09, .09], [-.15, .15, .07]]) K.add(new THREE.DodecahedronGeometry(1, 0), M4(x, s * .5, z, s, x * 9, 0, s, s * .75, s * .9), 0xb8b2a8, { lay: L.ROCK, scale: 1.2, gain: 1.7 }); }
-  if (o === 'rock') { for (const [x, y, z, s] of [[0, .3, 0, .46], [.26, .16, .2, .24], [-.3, .13, .16, .2]]) K.add(new THREE.IcosahedronGeometry(1, 0), M4(x, y, z, s, x * 7 + 1, .3, s, s * .85, s * .92), 0xa9a49c, { lay: L.ROCK, scale: .9, gain: 1.6 }); }
+  if (o === 'rock') { for (const [x, y, z, s] of [[0, .3, 0, .46], [.26, .16, .2, .24], [-.3, .13, .16, .2]]) K.add(boulder(Math.floor(s * 50) % 6), M4(x, y, z, s, x * 7 + 1, .3, s, s * .85, s * .92), 0xa9a49c, { lay: L.ROCK, scale: .9, gain: 1.6 }); }
   if (o === 'branch') { K.rod(V3(-.38, .05, -.08), V3(.36, .07, .1), .045, .03, 0xffffff, { lay: L.BARK, scale: 1.5, gain: 1.2 }); K.rod(V3(0, .06, .0), V3(.16, .13, -.24), .026, .012, 0xffffff, { lay: L.BARK, scale: 1.5, gain: 1.2 }); K.rod(V3(-.15, .06, 0), V3(-.24, .12, .2), .022, .01, 0xffffff, { lay: L.BARK, scale: 1.5, gain: 1.2 }); K.leaf(V3(.16, .13, -.24), dir(-1, .4), .13, .07, 0x7a8a3a); K.leaf(V3(.36, .07, .1), dir(.3, .4), .13, .07, 0x7a8a3a); }
   if (o === 'stump') { K.lathe([[.46, -.05], [.36, .06], [.30, .18], [.29, .40]], M4(0, 0, 0), 0xffffff, { lay: L.BARK, scale: 1.2, seg: 11, gain: 1.2 }); const g = new THREE.CircleGeometry(.29, 14).rotateX(-PI / 2); K.add(g, M4(0, .40, 0), 0xffffff, { lay: L.RINGS, scale: 1.5 }); for (let i = K.u.length - 14 * 3 * 2; i < K.u.length; i++) K.u[i] = K.u[i] + .5; for (let i = 0; i < 5; i++) { const a = i * 1.257; K.rod(V3(Math.cos(a) * .25, .12, Math.sin(a) * .25), V3(Math.cos(a) * .58, -.04, Math.sin(a) * .58), .09, .03, 0xffffff, { lay: L.BARK, scale: 1.2 }); } }
   return K.build();
@@ -122,7 +123,7 @@ export function good(id) {
 export function hayPile() { const K = new Kit(4); K.lathe([[.001, .7], [.3, .6], [.62, .3], [.75, 0]], M4(0, 0, 0), 0xffffff, { lay: L.STRAW, seg: 10 }); for (let i = 0; i < 40; i++) { const a = K.R() * 6.3, y = K.R() * .6, r = .75 - y * .85; K.leaf(V3(Math.cos(a) * r, y, Math.sin(a) * r), dir(a + K.R() - .5, .6), .25, .018, 0xc9a64c, { color2: 0xe8cf7a, seg: 2 }); } return K.build(); }
 
 // ---------- tools. The handle runs along y; y = 0 is where the right hand holds it, and the working side faces +z.
-export const METAL = [[0x9aa0a6, 1], [0xc8743a, 1], [0xdfe5ea, 1], [0xf0b832, 1], [0x7f6ae8, 1]];
+export const METAL = [[0x5c6874, 1], [0xc8743a, 1], [0xdfe5ea, 1], [0xf0b832, 1], [0x7f6ae8, 1]];
 export function tool(id, l = 0) {
   const K = new Kit(3), m = METAL[l][0], M = { lay: l ? CHROME : PAINT }, h = (a, b, r = .016) => K.rod(V3(0, a, 0), V3(0, b, 0), r, r * .92, 0xffffff, { lay: L.HANDLE, scale: 3, gain: 1.1 });
   if (id === 'hoe') { h(-.35, .72); K.box(0, .70, .05, .035, .035, .12, m, M); K.box(0, .635, .115, .16, .15, .014, m, M, [.35, 0, 0]); }

@@ -71,7 +71,7 @@ const rosyHex = c => new THREE.Color().setRGB(c[0], c[1], c[2]);
 export class Doll {
   constructor(look, mat) {
     const g = parts(LOOKS[look]), w = LOOKS[look].wide || 1, mesh = (k, p, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g[k], mat); m.position.set(x, y, z); m.receiveShadow = true; p.add(m); return m; };
-    this.group = new THREE.Group(); this.root = new THREE.Group(); this.group.add(this.root); this.up = new THREE.Group(); this.up.position.y = HIP; this.root.add(this.up); mesh('body', this.up, 0, -HIP, 0); this.head = mesh('head', this.up, 0, NECK - HIP, 0);
+    this.group = new THREE.Group(); this.root = new THREE.Group(); this.group.add(this.root); this.up = new THREE.Group(); this.up.position.y = HIP; this.root.add(this.up); mesh('body', this.up, 0, -HIP, 0); this.head = mesh('head', this.up, 0, NECK - HIP, 0); this.head.scale.setScalar(1.10);
     this.legs = [-1, 1].map(s => { const t = mesh('thigh', this.root, s * .085 * w, HIP - .02, 0); return { t, s: mesh('shin', t, 0, -THIGH, 0) }; }); this.arms = [-1, 1].map(s => { const a = mesh('arm', this.up, s * HX * w, SH - HIP, 0), f = mesh('fore', a, 0, -ARM, 0); a.rotation.order = 'ZXY'; const h = new THREE.Group(); h.position.y = -FORE - .012; f.add(h); return { a, f, h, s }; });
     this.hand = this.arms[0].h; this.load = new THREE.Group(); this.load.position.set(0, .30, .33); this.up.add(this.load); this.t = Math.random() * 9; this.phase = 0; this.m = 0; this.look = [0, 0]; this.act = null; this.at = 0; this.blink = 2; this.carry = 0; this.nod = 0;
   }
