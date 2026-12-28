@@ -37,5 +37,10 @@ export class Kit {
     for (let i = 0; i < seg; i++) for (let k = 0; k < 2; k++) for (const [q, n, t] of [rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i][k], rows[i + 1][k + 1], rows[i + 1][k]]) { pos.push(q); nor.push(n); cl.push(t); }
     const v = V3(), nm = this.base && new THREE.Matrix3().getNormalMatrix(this.base); pos.forEach((q, i) => { v.copy(q); if (this.base) v.applyMatrix4(this.base); this.p.push(v.x, v.y, v.z); v.copy(nor[i]); if (nm) v.applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z); this.u.push(q.x, q.z); this.d.push(lay, .75 + .25 * cl[i], 1); this.c.push(a.r + (b.r - a.r) * cl[i], a.g + (b.g - a.g) * cl[i], a.b + (b.b - a.b) * cl[i]); }); return this;
   }
+  // one four-sided piece with its own corners, normals, texture places and colours ([r, g, b] each)
+  quad(P, N, U, C, lay = MATT, ao = 1) {
+    const b = this.base, m = b && new THREE.Matrix3().getNormalMatrix(b), v = V3(), g = V3().subVectors(P[1], P[0]).cross(V3().subVectors(P[2], P[0])), h = V3().subVectors(P[2], P[0]).cross(V3().subVectors(P[3], P[0])), n = V3().add(N[0]).add(N[2]), turn = g.add(h).dot(n) < 0;
+    for (const i of turn ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { v.copy(P[i]); if (b) v.applyMatrix4(b); this.p.push(v.x, v.y, v.z); v.copy(N[i]); if (m) v.applyMatrix3(m).normalize(); this.n.push(v.x, v.y, v.z); this.u.push(...U[i]); this.d.push(lay, ao, 1); this.c.push(...C[i]); } return this;
+  }
   build() { const g = new THREE.BufferGeometry(); for (const [k, a, w] of [['position', this.p, 3], ['normal', this.n, 3], ['auv', this.u, 2], ['adat', this.d, 3], ['color', this.c, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, w)); g.computeBoundingSphere(); g.computeBoundingBox(); return g; }
 }
