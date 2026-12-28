@@ -1,8 +1,8 @@
 {
- "code": 27,
- "name": "4.3",
- "file": "Mine-4.3.apk",
- "size": 14173221,
- "sha256": "037991f9fc6b9370ec63eac55757fff23cbca6ad1f279ad800191021f8054d2c",
- "notes": "Something follows you at night. It keeps to the trees, comes closer while you look away, and runs off if you stare at it. Try it under Wolf in the debug menu."
+ "code": 29,
+ "name": "5.1",
+ "file": "Mine-5.1.apk",
+ "size": 9021777,
+ "sha256": "9a5e056acdb7a2115961a76c676cdc5bd02cec523f9715144d040f606cf5c444",
+ "notes": "The game is now Pine Hollow, a farm game: crops, seasons, animals, fishing and a village with shops. You live in a stone cottage. The farm starts with a new save."
 }
