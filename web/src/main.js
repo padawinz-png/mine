@@ -1,5 +1,6 @@
 // Pine Hollow: the farm game. This file joins the rules (sim.js) to the 3D world, the farmer, the camera and the controls.
 import * as THREE from 'three';
+import { weld } from './kit.js';
 import { FIELD, HUT, BARN, COOP, POND, LAKE, BOX, BED, WAKE, STOVE, RADIO, PLAZA, EDGE, HALF, BRIDGE, RUIN, MINE, LIGHT, GREEN, GLASS, STABLE, TREES, STORE, WAGON, QUAY, SPRING, HOUSES, under, cliff, waterAt, inGlass, groundLayer, groundH, inHut, onStep, inBarn, inCoop, open, shore } from './world.js';
 import { ITEMS, TOOLS, CROPS, SHOPS, PEOPLE, WEATHER, CAN, ANIMALS, SEASONS } from './data.js';
 import * as sim from './sim.js';
@@ -59,7 +60,7 @@ async function init() {
   load(.7, 'Building the farm'); await tick(); const add = (g, m) => { const q = new THREE.Mesh(g, m); q.castShadow = q.receiveShadow = true; outside.add(q); return q; }, colour = { vertexColors: true, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide, envMapIntensity: .3 };
   hut = buildHouse(matC, solids); outside.add(hut.group); cutaways.push({ plane: new THREE.Plane(), inside: (x, z) => inHut(x, z, -.05), mats: [], hut: true }); add(buildBarn(solids).build(), cutaway((x, z) => inBarn(x, z, -.1), 1.45)(colour, { gloss: true })); add(buildCoop(solids).build(), cutaway((x, z) => inCoop(x, z, -.1), 1.2)(colour, { gloss: true }));
   add(buildOutside(solids).build(), matC); { const v = buildVillage(solids, models); for (const k of v.list) add(k.build(), matC); town = [glowMesh(v.glass), smokeOf(v.smoke)]; outside.add(...town); places = new Places({ solid: matC }, solids); outside.add(places.group); lampList = [...v.lamps, ...places.lamps, V3(BARN.x, 2.3, BARN.z), V3(COOP.x, 1.8, COOP.z)]; } hut.lamp.home = true; lampList.push(hut.lamp);
-  field = new Field(st, mat, matC); outside.add(field.group); wildThings();
+  findDetailed(); field = new Field(st, mat, matC); outside.add(field.group); wildThings();
   load(.82, 'Waking everyone up'); await tick(); herd = new Herd(st, matBody); outside.add(herd.group); herd.sync(true); folk = new Folk(matBody); folk.floor = floorAt; outside.add(folk.group, folk.marks); beacon = markOf(); beacon.scale.setScalar(.7); outside.add(beacon); folk.sync(st, true); mine = new Mine(matC); scene.add(mine.group); placesSync(); if (st.horse) addHorse(); doll = new Doll('farmer', matBody); scene.add(doll.group); held = new THREE.Mesh(new THREE.BufferGeometry(), matBody); held.receiveShadow = true;
   tilda = new Npc({ solids, forest: { push(p) { trees.push(p, .24); } }, dirty() { } }); await tilda.load(renderer); outside.add(tilda.group); { const g = new THREE.SphereGeometry(.05, 10, 8), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff5a3a })); bobber = m; m.visible = false; scene.add(m); }
   sky = buildSky(); sky.renderOrder = 1000; outside.add(sky); wx = new Sky2(); outside.add(wx.group); sun = new THREE.DirectionalLight(0xffffff, 3); const sc = sun.shadow.camera; sc.left = sc.bottom = -24; sc.right = sc.top = 24; sc.near = 1; sc.far = 150; sun.shadow.bias = -.0004; sun.shadow.normalBias = .05; scene.add(sun, sun.target); const up = sun.shadow.updateMatrices; sun.shadow.updateMatrices = function (l) { trees.shade(true); hut.shade(true); up.call(this, l); };
@@ -351,7 +352,10 @@ function reflect() {
   if (mirror.side === 6) { u.probe.value.copy(mirror.cam.position); mirror.side = 7; mirror.at.first = true; if (u.has.value < .01) u.has.value = 1; }
 }
 let envN = 0;
+// models with small parts that are only drawn from nearby
+const detailed = []; function findDetailed() { outside.updateMatrixWorld(true); outside.traverse(o => { if (!o.isMesh || !o.geometry.userData.parts || detailed.some(d => d.o === o)) return; const g = o.geometry = weld(o.geometry), s = g.boundingSphere, { far, near } = g.userData.parts; detailed.push({ g, r: s.radius, at: o.localToWorld(s.center.clone()), far, near }); o.onBeforeShadow = () => g.setDrawRange(...far); o.onAfterShadow = () => g.setDrawRange(...(g.wide ? far : near)); }); }
 function render() {
+  folk.light = plain; { const e = cam.position, f = noGlow ? 14 : plain ? 24 : 36; for (const d of detailed) { d.g.wide = d.at.distanceTo(e) - d.r > f; d.g.setDrawRange(...(d.g.wide ? d.far : d.near)); } }
   const q = third() ? V3(view.x, view.y, view.z) : cam.position; if (sun.castShadow && (shadowDirty || lastShadow.distanceToSquared(q) > 6)) { lastShadow.copy(q); const s = 48 / sun.shadow.mapSize.x * 8, x = Math.round(q.x / s) * s, z = Math.round(q.z / s) * s; sun.target.position.set(x, 0, z); sun.position.set(x, 0, z).addScaledVector(sunDir, 75); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true; shadowDirty = false; } if (!sun.castShadow) { sun.position.copy(q).addScaledVector(sunDir, 75); sun.target.position.copy(q); }
   renderer.info.reset(); figures.draw(scene, [doll.group, herd.group, folk.group, tilda.group], q, sunDir, sun.castShadow && sun.intensity > .1); const soft = S.glow && !noGlow; if (soft) glow.begin(); renderer.clear(); renderer.render(scene, cam); trees.shade(false); hut.shade(false); if (!third()) { renderer.clearDepth(); renderer.render(vm, vmCam); } if (soft) glow.end(renderer.toneMappingExposure, third() && !inHut(P.x, P.z) ? 1 : 0, cam, S.shade && !plain, third() ? view.far || 9 : 9); stats.calls = renderer.info.render.calls; reflect(); stats.tris = renderer.info.render.triangles;
 }

@@ -1,6 +1,7 @@
 // Light and colour that every surface shares: drifting cloud shadows, the shadows of people and animals, the colour of the meadow, and the final look of the picture.
 import * as THREE from 'three';
 import { shared } from './material.js';
+import { coarse } from './kit.js';
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // How bright light becomes a colour on the screen: strong colours stay strong, bright parts fade softly, shadows lean to blue and light to gold.
@@ -22,7 +23,7 @@ export class Figures {
     this.mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }); shared.tFig.value = this.rt.texture;
   }
   draw(scene, groups, at, dir, on) {
-    shared.uFig.value = on ? 1 : 0; if (!on) return; const { r, cam } = this, m = shared.mFig.value; const back = []; for (const g of groups) if (g) g.traverse(o => { if (o.isMesh) { o.layers.enable(1); if (!o.isSkinnedMesh && !o.isInstancedMesh) { back.push(o, o.geometry); o.geometry = roughly(o.geometry); } } });
+    shared.uFig.value = on ? 1 : 0; if (!on) return; const { r, cam } = this, m = shared.mFig.value; const back = []; for (const g of groups) if (g) g.traverse(o => { if (o.isMesh) { o.layers.enable(1); if (o.isSkinnedMesh ? o.geometry.attributes.adat && !o.geometry.userData.simple : !o.isInstancedMesh) { back.push(o, o.geometry); o.geometry = o.isSkinnedMesh ? coarse(o.geometry) : roughly(o.geometry); } } });
     cam.position.set(at.x, at.y, at.z).addScaledVector(dir, 30); cam.lookAt(at.x, at.y, at.z); cam.updateMatrixWorld(); m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const need = r.shadowMap.needsUpdate, c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.shadowMap.needsUpdate = false; scene.overrideMaterial = this.mat; r.setRenderTarget(this.rt); r.setClearColor(0xffffff, 1); r.clear(); r.render(scene, cam); r.setRenderTarget(null); r.setClearColor(c, a); scene.overrideMaterial = null; for (let i = 0; i < back.length; i += 2) back[i].geometry = back[i + 1]; r.shadowMap.needsUpdate = need;
   }
