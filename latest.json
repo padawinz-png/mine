@@ -1,8 +1,8 @@
 {
- "code": 29,
- "name": "5.1",
- "file": "Mine-5.1.apk",
- "size": 9021777,
- "sha256": "9a5e056acdb7a2115961a76c676cdc5bd02cec523f9715144d040f606cf5c444",
- "notes": "The game is now Pine Hollow, a farm game: crops, seasons, animals, fishing and a village with shops. You live in a stone cottage. The farm starts with a new save."
+ "code": 30,
+ "name": "5.2",
+ "file": "Mine-5.2.apk",
+ "size": 8871037,
+ "sha256": "3ae4b0aaa9731a888c57ca0850441c42708d715bc5e5d9eff8dfb28ccb4d7d62",
+ "notes": "The stone cottage is rebuilt inside and out: straw roof, real stonework, a door that opens and closes, and windows that glow in the evening. A new dog that wags its tail and sits by you. Your save is kept."
 }
