@@ -85,7 +85,7 @@ void earthLight(const in IncidentLight l,const in vec3 p,const in vec3 n,const i
 #undef RE_Direct
 #define RE_Direct earthLight`]].reduce(swap, s.fragmentShader); }      // the ground does not shine
     if (body) s.fragmentShader = s.fragmentShader.replace('if(uSnow>0.&&', 'if(false&&');      // people and animals shake the snow off
-    if (body) s.fragmentShader = swap(s.fragmentShader, ['#include <opaque_fragment>', `{ float up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5,ed=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.2); outgoingLight+=uDay*up*ed*mix(vec3(.30,.36,.46),diffuseColor.rgb*1.5,.55)*.62;      // the sky on their edges
+    if (body) s.fragmentShader = swap(s.fragmentShader, ['#include <opaque_fragment>', `{ float up=dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))*.5+.5,ed=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.2); outgoingLight+=uDay*up*ed*mix(vec3(.30,.36,.46),diffuseColor.rgb*1.5,.55)*(lay==32.||lay==36.?0.:.50);      // the sky on their edges
  if(lay==37.){ outgoingLight+=diffuseColor.rgb*uDay*vec3(.17,.075,.05)*(1.-.5*up); } }      // skin lets some light through
 #include <opaque_fragment>`]);
     if (leafy) s.fragmentShader = [
